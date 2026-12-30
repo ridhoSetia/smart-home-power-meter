@@ -669,6 +669,86 @@
           </div>
         </section>
 
+        <!-- BARIS 4c-2: Manajemen Saldo Token (Tambah & Reset via MQTT) -->
+        <section
+          id="saldoControlSection"
+          class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden"
+          aria-label="Manajemen Saldo Token via MQTT"
+        >
+          <div class="px-4 sm:px-5 py-3 border-b border-[#2E2E2E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
+            <div class="flex items-center gap-2">
+              <i class="bx bx-wallet text-emerald-400 text-lg flex-shrink-0"></i>
+              <h2 class="text-sm font-bold text-[#E0E0E0] tracking-wide">Manajemen Saldo Token</h2>
+              <span class="text-[10px] px-1.5 py-0.5 rounded border border-[#2E2E2E] text-[#9E9E9E] flex-shrink-0">MQTT Publisher</span>
+            </div>
+            <div class="text-[10px] text-[#9E9E9E] font-mono truncate">
+              <span class="text-[#5E5E5E]">topic:</span> jairu/powermeter/control
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <!-- Input Tambah Saldo -->
+              <div class="flex-1 space-y-2">
+                <label for="saldoTopupInput" class="block text-xs text-[#9E9E9E]">
+                  Tambah Saldo Token (kWh)
+                </label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="relative flex-1 min-w-[140px] max-w-[220px]">
+                    <input
+                      id="saldoTopupInput"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="Contoh: 10.00"
+                      class="w-full px-3 py-2 pr-12 rounded-md bg-[#121212] border border-[#2E2E2E] text-[#E0E0E0] text-sm font-mono focus:outline-none focus:border-[#3B82F6] transition"
+                    />
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#9E9E9E] pointer-events-none">kWh</span>
+                  </div>
+                  <button
+                    id="saldoTopupBtn"
+                    type="button"
+                    onclick="submitTopupSaldo()"
+                    class="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <i class="bx bx-plus-circle text-sm"></i>
+                    <span>Tambah Saldo</span>
+                  </button>
+                </div>
+                <!-- Preset cepat -->
+                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span class="text-[11px] text-[#9E9E9E] mr-1">Cepat:</span>
+                  <button type="button" onclick="setTopupPreset(5)" class="px-2 py-0.5 rounded bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-[11px] text-[#D4D4D4] font-mono transition">+5 kWh</button>
+                  <button type="button" onclick="setTopupPreset(10)" class="px-2 py-0.5 rounded bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-[11px] text-[#D4D4D4] font-mono transition">+10 kWh</button>
+                  <button type="button" onclick="setTopupPreset(20)" class="px-2 py-0.5 rounded bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-[11px] text-[#D4D4D4] font-mono transition">+20 kWh</button>
+                  <button type="button" onclick="setTopupPreset(50)" class="px-2 py-0.5 rounded bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-[11px] text-[#D4D4D4] font-mono transition">+50 kWh</button>
+                </div>
+              </div>
+
+              <!-- Tombol Hapus / Reset Saldo -->
+              <div class="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-[#2E2E2E]">
+                <span class="text-[11px] text-[#9E9E9E]">Hapus sisa kuota di alat ke 0 kWh</span>
+                <button
+                  id="saldoResetBtn"
+                  type="button"
+                  onclick="confirmResetSaldo()"
+                  class="px-4 py-2 rounded-md bg-rose-700/90 hover:bg-rose-600 text-white text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <i class="bx bx-trash text-sm"></i>
+                  <span>Hapus / Reset Saldo</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-2 h-4">
+              <span
+                id="saldoFeedback"
+                class="text-xs italic transition-opacity duration-500 opacity-0"
+              ></span>
+            </div>
+          </div>
+        </section>
+
         <!-- BARIS 4d: Quick Status Gateway WhatsApp & Shortcut Notifikasi -->
         <section
           id="waQuickSection"
@@ -1486,6 +1566,96 @@
 
         updateQuickWaStatus();
         setInterval(updateQuickWaStatus, 30000);
+      })();
+    </script>
+    <!-- [Saldo] Logika Tambah & Hapus Saldo via MQTT REST API -->
+    <script>
+      (function () {
+        let _saldoBusy = false;
+
+        function showSaldoFeedback(msg, isError) {
+          const fb = document.getElementById('saldoFeedback');
+          if (!fb) return;
+          fb.textContent = msg;
+          fb.className = 'text-xs italic transition-opacity duration-500 ' +
+            (isError ? 'text-rose-400' : 'text-emerald-400');
+          fb.style.opacity = '0';
+          requestAnimationFrame(() => { fb.style.opacity = '1'; });
+          clearTimeout(fb._timer);
+          fb._timer = setTimeout(() => {
+            fb.style.opacity = '0';
+          }, 3500);
+        }
+
+        window.setTopupPreset = function (val) {
+          const input = document.getElementById('saldoTopupInput');
+          if (input) {
+            input.value = Number(val).toFixed(2);
+            input.focus();
+          }
+        };
+
+        window.submitTopupSaldo = async function () {
+          if (_saldoBusy) return;
+          const input = document.getElementById('saldoTopupInput');
+          const btn = document.getElementById('saldoTopupBtn');
+          if (!input || !btn) return;
+
+          const amount = parseFloat(input.value);
+          if (!Number.isFinite(amount) || amount <= 0) {
+            showSaldoFeedback('Masukkan jumlah kWh yang valid (lebih dari 0).', true);
+            input.focus();
+            return;
+          }
+
+          _saldoBusy = true;
+          btn.disabled = true;
+          try {
+            const res = await fetch('/api/saldo/topup', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ amount: amount }),
+            });
+            const json = await res.json();
+            if (res.ok && json.status === 'success') {
+              showSaldoFeedback(`Perintah ${json.published || ('TOPUP:' + amount.toFixed(2))} terkirim ke perangkat.`, false);
+              input.value = '';
+            } else {
+              showSaldoFeedback(json.detail || 'Gagal mengirim perintah tambah saldo.', true);
+            }
+          } catch (e) {
+            showSaldoFeedback('Koneksi ke server gagal.', true);
+          } finally {
+            _saldoBusy = false;
+            btn.disabled = false;
+          }
+        };
+
+        window.confirmResetSaldo = async function () {
+          if (_saldoBusy) return;
+          if (!confirm('Yakin ingin menghapus/mereset saldo token di perangkat menjadi 0 kWh? Relay akan otomatis dimatikan.')) {
+            return;
+          }
+
+          const btn = document.getElementById('saldoResetBtn');
+          if (!btn) return;
+          _saldoBusy = true;
+          btn.disabled = true;
+          try {
+            const res = await fetch('/api/saldo/reset', { method: 'POST' });
+            const json = await res.json();
+            if (res.ok && json.status === 'success') {
+              showSaldoFeedback('Perintah RESET_SALDO terkirim ke perangkat.', false);
+            } else {
+              showSaldoFeedback(json.detail || 'Gagal mengirim perintah reset saldo.', true);
+            }
+          } catch (e) {
+            showSaldoFeedback('Koneksi ke server gagal.', true);
+          } finally {
+            _saldoBusy = false;
+            btn.disabled = false;
+          }
+        };
       })();
     </script>
   </body>

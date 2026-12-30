@@ -361,10 +361,14 @@ whatsapp_notifier = WhatsAppAlertEngine(resolve_db_path, TARIF_PER_KWH)
 # --------------------------------------------------------------------------
 # Komunikasi MQTT (HiveMQ Cloud / Broker Lokal)
 # --------------------------------------------------------------------------
-MQTT_BROKER = os.getenv("MQTT_BROKER", "broker.hivemq.com")
-MQTT_PORT = int(os.getenv("MQTT_PORT", 1883))
+MQTT_BROKER = os.getenv("MQTT_HOST") or os.getenv("MQTT_BROKER", "3500b565604140d485aa87ded1a0a0fa.s1.eu.hivemq.cloud")
+MQTT_PORT = int(os.getenv("MQTT_PORT", 8883))
+MQTT_USER = os.getenv("MQTT_USERNAME") or os.getenv("MQTT_USER", "Inkubator")
+MQTT_PASS = os.getenv("MQTT_PASSWORD") or os.getenv("MQTT_PASS", "")
+MQTT_USE_TLS = os.getenv("MQTT_USE_TLS", "true" if MQTT_PORT == 8883 else "false").strip().lower() in ("1", "true", "yes", "on")
 MQTT_TOPIC = os.getenv("MQTT_TOPIC", "jairu/powermeter/telemetry")
 MQTT_RELAY_TOPIC = os.getenv("MQTT_RELAY_TOPIC", "jairu/powermeter/relay/control")
+MQTT_CONTROL_TOPIC = os.getenv("MQTT_CONTROL_TOPIC", "jairu/powermeter/control")
 
 
 def build_packet(record: Dict[str, Any]) -> Dict[str, Any]:
@@ -475,6 +479,10 @@ async def lifespan(app: FastAPI):
     await whatsapp_notifier.init_state()
     scheduler_task = asyncio.create_task(whatsapp_notifier.scheduler_loop())
     try:
+        if MQTT_USER:
+            mqtt_client.username_pw_set(MQTT_USER, MQTT_PASS)
+        if MQTT_USE_TLS or MQTT_PORT == 8883:
+            mqtt_client.tls_set()
         mqtt_client.connect_async(MQTT_BROKER, MQTT_PORT, 60)
         mqtt_client.loop_start()
     except Exception as e:
@@ -692,6 +700,39 @@ async def set_relay(state: str):
         mqtt_client.publish(MQTT_RELAY_TOPIC, payload, qos=1)
         relay_state = (state == "on")
         return {"status": "success", "relay_on": relay_state, "published": payload, "topic": MQTT_RELAY_TOPIC}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal publish MQTT: {e}")
+
+
+@app.post("/api/saldo/topup")
+async def topup_saldo(request: Request):
+    """Publish perintah topup saldo ke topic control MQTT."""
+    data = await request.json()
+    amount = data.get("amount")
+    if amount is None:
+        raise HTTPException(status_code=400, detail="Jumlah topup (amount) harus ada")
+    
+    try:
+        amount_float = float(amount)
+        if not math.isfinite(amount_float) or amount_float <= 0:
+            raise HTTPException(status_code=400, detail="Jumlah topup harus lebih dari 0 kWh")
+        payload = f"TOPUP:{amount_float:.2f}"
+        mqtt_client.publish(MQTT_CONTROL_TOPIC, payload, qos=1)
+        return {"status": "success", "amount": amount_float, "published": payload, "topic": MQTT_CONTROL_TOPIC}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Amount harus berupa angka")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal publish MQTT: {e}")
+
+
+@app.post("/api/saldo/reset")
+async def reset_saldo():
+    """Publish perintah reset saldo ke 0 via MQTT."""
+    try:
+        mqtt_client.publish(MQTT_CONTROL_TOPIC, "RESET_SALDO", qos=1)
+        return {"status": "success", "message": "Perintah reset saldo dikirim", "published": "RESET_SALDO", "topic": MQTT_CONTROL_TOPIC}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Gagal publish MQTT: {e}")
 
