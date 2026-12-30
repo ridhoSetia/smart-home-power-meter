@@ -7,6 +7,7 @@
 #include "network.h"
 #include "ota_update.h"
 #include "wdt_helper.h"
+#include "telnet_log.h"
 
 // ================= DEFINISI VARIABEL GLOBAL =================
 bool is_relay_on = false;
@@ -74,6 +75,9 @@ byte charBackspace[8] = { 0b00000, 0b00100, 0b01100, 0b11111, 0b01100, 0b00100, 
 void setup() {
   relayHardwareOff();
 
+  // Optimasi suhu & daya: turunkan clock CPU dari 240 MHz ke 160 MHz
+  setCpuFrequencyMhz(160);
+
   Serial.begin(115200);
 
   analogReadResolution(12);
@@ -109,7 +113,9 @@ void setup() {
   Serial.printf("[RELAY] Inisialisasi Boot: %s\n", lastState ? "ON" : "OFF");
 
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.setTxPower(WIFI_POWER_15dBm);  // Jarak dekat ke router: lebih adem & hemat daya
 
   configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC, NTP_SERVER);
 
@@ -139,6 +145,7 @@ void setup() {
   prevPageSwitch = millis();
 
   initOTA();
+  initTelnetLog();
   initWDT();
 }
 
@@ -152,6 +159,7 @@ void loop() {
   handleWiFi();
   handleMQTT();
   handleOTA();
+  handleTelnetLog();
 
   // 1. Metrologi & Riemann Sum Pemotongan Saldo (Tiap 1 Detik)
   if (currentMillis - prevSecTime >= 1000) {
@@ -233,9 +241,18 @@ void loop() {
     logTelemetryToSD();
   }
 
-  // 4. Publikasi MQTT (Tiap 2 Detik)
-  if (currentMillis - prevMqttSendTime >= 2000) {
+  // 4. Publikasi MQTT 24/7 (Hybrid: tiap 5 detik ATAU instan saat perubahan signifikan)
+  static float last_pub_power = -100.0f;
+  static bool last_pub_relay = is_relay_on;
+  bool power_changed = (fabs(p_active_stable - last_pub_power) >= 15.0f);
+  bool relay_changed = (is_relay_on != last_pub_relay);
+  bool interval_due = (currentMillis - prevMqttSendTime >= 5000);
+  bool min_cooldown_ok = (currentMillis - prevMqttSendTime >= 1000);
+
+  if (interval_due || ((power_changed || relay_changed) && min_cooldown_ok)) {
     prevMqttSendTime = currentMillis;
+    last_pub_power = p_active_stable;
+    last_pub_relay = is_relay_on;
     publishTelemetry();
   }
 
@@ -255,4 +272,7 @@ void loop() {
 
     logTelemetryToSD();
   }
+
+  // Beri jeda kecil agar CPU tidak busy-polling 100% terus-menerus
+  delay(2);
 }

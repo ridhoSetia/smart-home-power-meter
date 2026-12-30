@@ -6,6 +6,7 @@
 #include "display.h"
 #include "relay.h"
 #include "storage.h"
+#include "telnet_log.h"
 #include <WiFiClientSecure.h>
 #include "secrets.h"
 
@@ -30,8 +31,8 @@ void handleMQTT() {
     if (mqttClient.connect(mqttClientId.c_str(), MQTT_USER_DEFAULT, MQTT_PASS_DEFAULT)) {
       mqttClient.subscribe(MQTT_TOPIC_SUB);
       mqttClient.subscribe(MQTT_TOPIC_CONTROL);
-      Serial.printf("[MQTT] Terhubung aman via TLS ke HiveMQ Cloud: %s\n", MQTT_HOST_DEFAULT);
-      Serial.printf("[MQTT] Subscribed to: %s & %s\n", MQTT_TOPIC_SUB, MQTT_TOPIC_CONTROL);
+      telnetPrintf("[MQTT] Terhubung aman via TLS ke HiveMQ Cloud: %s\n", MQTT_HOST_DEFAULT);
+      telnetPrintf("[MQTT] Subscribed to: %s & %s\n", MQTT_TOPIC_SUB, MQTT_TOPIC_CONTROL);
 
       if (predicted_q[0] == 0.0f && predicted_q[3] == 0.0f) {
         float features[8];
@@ -39,7 +40,7 @@ void handleMQTT() {
         tinyml_predict(features, predicted_q);
       }
     } else {
-      Serial.printf("[MQTT] Gagal connect, state=%d\n", mqttClient.state());
+      telnetPrintf("[MQTT] Gagal connect, state=%d\n", mqttClient.state());
     }
   }
 }
@@ -76,7 +77,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   message.trim();
   message.toUpperCase();
 
-  Serial.printf("[MQTT SUB] Topik: %s | Pesan: %s\n", topic, message.c_str());
+  telnetPrintf("[MQTT SUB] Topik: %s | Pesan: %s\n", topic, message.c_str());
 
   if (String(topic) == MQTT_TOPIC_SUB) {
     if (message == "ON" || message == "1") {
@@ -92,7 +93,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
       if (amount > 0.0) {
         saldo_token_kwh += amount;
         saveSaldoToSD(saldo_token_kwh);
-        Serial.printf("[SALDO] Top-up +%.2f kWh -> Saldo baru: %.6f kWh\n", amount, saldo_token_kwh);
+        telnetPrintf("[SALDO] Top-up +%.2f kWh -> Saldo baru: %.6f kWh\n", amount, saldo_token_kwh);
         publishTelemetry();
       }
     } else if (message == "RESET_SALDO") {
@@ -101,7 +102,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
       if (is_relay_on) {
         setRelay(false);
       }
-      Serial.println(F("[SALDO] Reset saldo ke 0.000000 kWh"));
+      telnetPrintln("[SALDO] Reset saldo ke 0.000000 kWh");
       publishTelemetry();
     }
   }
