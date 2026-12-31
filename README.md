@@ -79,10 +79,13 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 │   ├── wdt_helper.h                                  # Watchdog Timer ESP32 (Core v3.x)
 │   └── telnet_log.h                                  # Remote serial log via TCP port 23
 │
-└── website/                                          # Server backend FastAPI & Web Dashboard
+└── website/                                          # Server backend FastAPI & Web Dashboard (Docker)
     ├── main.py                                       # Backend FastAPI, MQTT TLS, REST API, & WebSocket
     ├── recommender_engine.py                         # DSS deterministik & LLM Groq client
     ├── whatsapp_notifier.py                          # Gateway WAHA & engine alert WhatsApp
+    ├── docker-compose.yml                            # Orkestrasi layanan Web, WAHA, & opsional Mosquitto
+    ├── docker-compose.dev.yml                        # Override mode pengembangan (hot-reload)
+    ├── Dockerfile                                    # Image Docker layanan web FastAPI
     ├── README.md                                     # Panduan instalasi dan deployment web
     ├── .env.example                                  # Template variabel lingkungan backend
     └── templates/
@@ -178,63 +181,60 @@ Pengujian pada data uji independen menghasilkan metrik performa berikut:
 3. Buka berkas `power-meter/power-meter.ino` pada Arduino IDE.
 4. Pilih board **DOIT ESP32 DEVKIT V1**, **Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**, sambungkan kabel data micro-USB (upload pertama), dan tekan **Upload**. Update berikutnya dapat dilakukan lewat **ArduinoOTA**.
 
-### 2. Menjalankan Backend FastAPI & Web Dashboard
+### 2. Menjalankan Backend FastAPI & Web Dashboard (Docker)
 
 1. Masuk ke direktori `website/`:
-```bash
-cd website
+   ```bash
+   cd website
+   ```
+2. Salin template konfigurasi lingkungan:
+   ```bash
+   cp .env.example .env
+   ```
+   Sesuaikan isi `.env` (kredensial HiveMQ Cloud private harus sama dengan `power-meter/secrets.h`, beserta API key LLM dan WAHA):
+   ```env
+   MQTT_HOST="cluster-anda.s1.eu.hivemq.cloud"
+   MQTT_PORT=8883
+   MQTT_USERNAME="USERNAME_MQTT"
+   MQTT_PASSWORD="PASSWORD_MQTT"
+   MQTT_USE_TLS=true
+   MQTT_TOPIC=jairu/powermeter/telemetry
+   MQTT_RELAY_TOPIC=jairu/powermeter/relay/control
+   MQTT_CONTROL_TOPIC=jairu/powermeter/control
 
-```
+   KONTRAK_DAYA_VA=1300.0
+   TARIF_PER_KWH=1444.70
+   MAX_GAP_SECONDS=300
 
+   LLM_PROVIDER=openai
+   LLM_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxx
+   LLM_MODEL=
+   LLM_BASE_URL=
 
-2. Buat dan aktifkan lingkungan virtual Python (direkomendasikan Python 3.10+):
-```bash
-python3 -m venv .venv
-source .venv/bin/activate  # Linux/macOS
-# .venv\Scripts\activate   # Windows
-
-```
-
-
-3. Pasang paket dependensi:
-```bash
-pip install fastapi uvicorn pydantic paho-mqtt httpx jinja2 python-multipart
-
-```
-
-
-4. Salin file lingkungan dan masukkan API Key Groq Anda:
-```bash
-cp .env.example .env
-
-```
-
-
-Isi file `.env`:
-```env
-LLM_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxx
-KONTRAK_DAYA_VA=1300
-TARIF_PER_KWH=1444.70
-MQTT_HOST=cluster-anda.s1.eu.hivemq.cloud
-MQTT_PORT=8883
-MQTT_USERNAME=USERNAME_MQTT
-MQTT_PASSWORD=PASSWORD_MQTT
-MQTT_USE_TLS=true
-MQTT_TOPIC=jairu/powermeter/telemetry
-MQTT_RELAY_TOPIC=jairu/powermeter/relay/control
-MQTT_CONTROL_TOPIC=jairu/powermeter/control
-```
-
-
-5. Jalankan server backend:
-```bash
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-
-```
-
-
-6. Buka peramban (*browser*) dan akses dasbor pada alamat:
-`http://localhost:8000/` (Dasbor Real-Time) atau `http://localhost:8000/history` (Riwayat & Audit CSV).
+   WAHA_BASE_URL=http://localhost:3000
+   WAHA_SESSION=default
+   WAHA_PORT=3000
+   ```
+3. Jalankan layanan Web Platform (`smart_powermeter_web`) dan Gateway WhatsApp (`smart_powermeter_waha`) dengan Docker Compose:
+   ```bash
+   docker compose up -d --build
+   ```
+   - **Mode pengembangan (hot-reload tanpa rebuild):**
+     ```bash
+     docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+     ```
+   - **Opsional (broker MQTT lokal Mosquitto tanpa internet/HiveMQ):**
+     ```bash
+     docker compose --profile with-broker up -d
+     ```
+4. Pantau log container (pastikan muncul `Terhubung ke MQTT Broker ... dengan status kode: 0`):
+   ```bash
+   docker compose logs -f web
+   ```
+5. Buka peramban (*browser*) dan akses dasbor pada port `7080`:
+   - `http://localhost:7080/` — Dasbor Real-Time, Kontrol Relay, & Manajemen Saldo
+   - `http://localhost:7080/history` — Riwayat Audit Data & Ekspor CSV
+   - `http://localhost:7080/notifications` — Pengaturan Notifikasi & QR WhatsApp
 
 ---
 
