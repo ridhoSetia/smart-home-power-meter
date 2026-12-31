@@ -20,7 +20,7 @@ const char* FILE_BUFF_TMP = "/buffer_history.tmp";
 
 LiquidCrystal_I2C lcd(LCD_I2C_ADDR, LCD_COLS, LCD_ROWS);
 
-String mqttClientId = "ESP32_JAIRU_ELEVATE2026";
+String mqttClientId = "ESP32_JAIRU_LAREOSENG";
 WiFiClientSecure espClient;
 PubSubClient mqttClient(espClient);
 

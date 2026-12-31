@@ -36,7 +36,7 @@ def send_command(cmd):
 
 try:
     print("\n" + "="*45)
-    print(" KONTROL RELAY ESP32 (ELEVATE 2026)")
+    print(" KONTROL RELAY ESP32 (LAREOSENG)")
     print("="*45)
     print("Ketik:")
     print(" - 'ON' atau '1'  : Nyalakan Relay")

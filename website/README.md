@@ -172,7 +172,7 @@ Variabel lingkungan dapat didefinisikan langsung pada sistem atau file `.env`:
 | :--- | :--- | :--- | :--- |
 | `MQTT_BROKER` | String | `broker.hivemq.com` | Host / alamat broker MQTT |
 | `MQTT_PORT` | Integer | `1883` | Port broker MQTT |
-| `MQTT_TOPIC` | String | `elevate2026/powermeter/telemetry` | Topik langganan telemetri |
+| `MQTT_TOPIC` | String | `jairu/powermeter/telemetry` | Topik langganan telemetri |
 | `KONTRAK_DAYA_VA`| Float | `1300.0` | Batas kapasitas MCB meteran (VA) |
 | `TARIF_PER_KWH` | Float | `1444.70` | Tarif listrik PLN golongan R1/1300 (Rp/kWh) |
 | `MAX_GAP_SECONDS`| Integer | `300` | Ambang jeda data untuk integrasi trapesium energi |
