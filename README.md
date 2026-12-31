@@ -28,7 +28,7 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 ![Diagram Arsitektur Sistem](Diagram_Alur_Pembuatan_dan_Arsitektur_Sistem.png)
 
 1. **Lapisan Tepi (*Edge IoT & TinyML*)**: Mikrokontroler ESP32 membaca sensor tegangan analog ZMPT101B dan sensor arus non-invasif SCT-013-000, menghitung parameter *True-RMS* per 1 detik, mencatat log saldo ke kartu MicroSD, dan mengeksekusi inferensi model TinyML AR-MLP secara mandiri tiap 15 menit.
-2. **Lapisan Komunikasi & Backend**: Pengiriman data telemetri JSON via Wi-Fi ke broker MQTT HiveMQ tiap 2 detik. Peladen *backend* FastAPI berlangganan (*subscribe*) ke topik telemetri, menyimpan riwayat konsumsi ke basis data SQLite, menjalankan sistem pendukung keputusan (DSS) berbasis aturan proteksi, dan memanggil Groq API (`openai/gpt-oss-20b`).
+2. **Lapisan Komunikasi & Backend**: Pengiriman data telemetri JSON via Wi-Fi ke broker MQTT **HiveMQ Cloud private (TLS, port 8883)** dengan skema *hybrid 24/7* (interval rutin **5 detik** atau **instan** saat perubahan daya `≥ 15 W`, perubahan relay, atau top-up/reset saldo). Peladen *backend* FastAPI berlangganan (*subscribe*) ke topik telemetri, mengirim perintah kontrol relay & saldo melalui MQTT, menyimpan riwayat konsumsi ke basis data SQLite, menjalankan sistem pendukung keputusan (DSS) berbasis aturan proteksi, notifikasi WhatsApp (WAHA), dan memanggil Groq API (`openai/gpt-oss-20b`).
 3. **Lapisan Antarmuka (*Frontend Dashboard*)**: Antarmuka web reaktif (*Tailwind CSS* & *ApexCharts.js*) menyajikan data seketika melalui WebSocket, visualisasi kurva beban aktif vs semu, grafik proyeksi multi-horizon dinamis, riwayat konsumsi 15-menitan, serta kartu rekomendasi LLM.
 
 ---
@@ -37,7 +37,8 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 
 - **Metrologi True-RMS & Power Factor**: Mengukur tegangan ($V_{\text{RMS}}$), arus ($I_{\text{RMS}}$), daya aktif ($P$ Watt), daya semu ($S$ VA), dan faktor daya ($\cos\phi$) secara simultan dengan kalibrasi pergeseran fase sampling.
 - **Penyimpanan Mandiri MicroSD 100%**: Saldo token, konfigurasi buffer 96 slot, dan log audit telemetri tersimpan sepenuhnya pada media penyimpanan lepas (*MicroSD Card*) dengan fitur pemulihan otomatis (*auto-recovery*) saat terjadi gangguan kartu.
-- **Input Token & Reset Fisik**: Memasukkan saldo kWh baru secara langsung lewat keypad matriks 4x4 dan konfirmasi visual pada layar OLED SSD1306, dilengkapi menu proteksi kombinasi tombol reset saldo dan pembersihan kartu.
+- **Manajemen Saldo Token & Kontrol Relay via Web**: Keypad fisik telah dihapus dan digantikan oleh kartu **Manajemen Saldo Token** (`TOPUP:<nilai>` dengan preset cepat `+5/+10/+20/+50 kWh` dan `RESET_SALDO` dengan konfirmasi) serta **Kontrol Relay** langsung dari dasbor web melalui MQTT private TLS (`jairu/powermeter/control` & `jairu/powermeter/relay/control`).
+- **Optimasi 24/7, OTA & Remote Log**: Firmware mendukung CPU clock 160 MHz, *Wi-Fi modem sleep*, daya pancar 15 dBm, pengiriman MQTT *hybrid* (5 detik + *event-driven*), **ArduinoOTA** yang diperkuat (pause WDT & Wi-Fi sleep saat update), serta **Telnet remote serial log** di port `23`.
 - **On-Device TinyML Multi-Horizon**: Model jaringan saraf tiruan *Autoregressive Multilayer Perceptron* (AR-MLP $8 \to 24 \to 12 \to 4$) berukuran 8,1 KB mengeksekusi prediksi konsumsi energi 24 jam ke depan ($Q_1–Q_4$) tanpa ketergantungan internet.
 - **Sistem Pendukung Keputusan (DSS) & Proteksi MCB**: Aturan lokal mendeteksi beban berlebih (>85% kapasitas 1.300 VA), mitigasi risiko pemadaman fajar (pukul 21.00–05.59), dan peringatan saldo kritis (<2,0 kWh).
 - **Rekomendasi Cerdas LLM (Groq API)**: Menghasilkan instruksi pengalihan jadwal pemakaian beban besar (*load shifting*) dan rekomendasi anggaran pengisian token dalam bahasa sehari-hari berformat JSON.
@@ -62,19 +63,32 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 │   ├── pretrained_weights.weights.h5                 # Checkpoint bobot optimal pelatihan
 │   └── tinyml_model.h                                # Parameter model diekspor ke header C++
 │
-├── power-meter/                                      # Kode sumber firmware mikrokontroler ESP32
-│   ├── power-meter.ino                               # Sketsa utama Arduino C++
+├── power-meter/                                      # Kode sumber firmware mikrokontroler ESP32 (modular)
+│   ├── power-meter.ino                               # Sketsa utama Arduino C++ (setup & loop 24/7)
+│   ├── config.h                                      # Konstanta pin, topik MQTT, dan deklarasi global
+│   ├── secrets.h.example                             # Template kredensial Wi-Fi & HiveMQ Cloud private
+│   ├── network.h                                     # Auto-reconnect Wi-Fi, MQTT TLS, & callback saldo/relay
+│   ├── sensor.h                                      # Sampling True-RMS AC & kalibrasi fase
+│   ├── relay.h                                       # Kontrol relay & persistensi status ke MicroSD
+│   ├── storage.h                                     # Penyimpanan atomik saldo, buffer ML, & log MicroSD
+│   ├── display.h                                     # Antarmuka LCD 16×2 I2C multi-halaman
+│   ├── ml_helper.h                                   # Rekayasa 8 fitur & warmup TinyML
 │   ├── tinyml_inference.h                            # Mesin inferensi on-device C++ mandiri
-│   └── tinyml_model.h                                # Bobot dan parameter jaringan saraf tiruan
+│   ├── tinyml_model.h                                # Bobot dan parameter jaringan saraf tiruan
+│   ├── ota_update.h                                  # ArduinoOTA dengan proteksi WDT & Wi-Fi sleep
+│   ├── wdt_helper.h                                  # Watchdog Timer ESP32 (Core v3.x)
+│   └── telnet_log.h                                  # Remote serial log via TCP port 23
 │
 └── website/                                          # Server backend FastAPI & Web Dashboard
-    ├── main.py                                       # Backend FastAPI, MQTT listener, & WebSocket
+    ├── main.py                                       # Backend FastAPI, MQTT TLS, REST API, & WebSocket
     ├── recommender_engine.py                         # DSS deterministik & LLM Groq client
+    ├── whatsapp_notifier.py                          # Gateway WAHA & engine alert WhatsApp
     ├── README.md                                     # Panduan instalasi dan deployment web
     ├── .env.example                                  # Template variabel lingkungan backend
     └── templates/
-        ├── index.html                                # Dasbor pemantauan real-time & proyeksi
-        └── history.html                              # Halaman riwayat audit data & ekspor CSV
+        ├── index.html                                # Dasbor real-time, relay, & manajemen saldo
+        ├── history.html                              # Halaman riwayat audit data & ekspor CSV
+        └── notifications.html                        # Pengaturan notifikasi & QR WhatsApp
 
 ```
 
@@ -88,14 +102,13 @@ Rangkaian dibangun menggunakan mikrokontroler ESP32 WROOM-32 (38-pin) dengan kon
 | --- | --- | --- | --- |
 | **Sensor Tegangan ZMPT101B** | Analog (ADC1) | **GPIO 35** | Pembacaan gelombang sinus AC tegangan |
 | **Sensor Arus SCT-013-000 + Modul** | Analog (ADC1) | **GPIO 34** | CT sensor arus non-invasif kabel fasa |
-| **Layar OLED SSD1306 (0,96")** | I2C (SDA) | **GPIO 21** | Komunikasi data layar OLED |
-|  | I2C (SCL) | **GPIO 22** | Sinyal clock layar OLED |
+| **Layar LCD 16×2 I2C** | I2C (SDA) | **GPIO 21** | Komunikasi data layar LCD (`0x27`) |
+|  | I2C (SCL) | **GPIO 22** | Sinyal clock layar LCD |
+| **Modul Relay** | Digital Output | **GPIO 4** | Pemutus beban listrik (Active LOW) |
 | **Modul MicroSD Card** | SPI (CS) | **GPIO 5** | Chip Select bus SPI |
 |  | SPI (MOSI) | **GPIO 23** | Master Out Slave In |
 |  | SPI (MISO) | **GPIO 19** | Master In Slave Out |
 |  | SPI (SCK) | **GPIO 18** | Serial Clock bus SPI |
-| **Keypad Matriks 4×4** | Baris (Row 1–4) | **GPIO 13, 12, 14, 26** | Pemindaian tombol input |
-|  | Kolom (Col 1–4) | **GPIO 27, 25, 33, 32** | Pemindaian tombol input |
 | **Catu Daya Adaptor** | DC Jack | **5V / 2A** | Terhubung ke pin VIN ESP32 & modul |
 
 ---
@@ -150,22 +163,20 @@ Pengujian pada data uji independen menghasilkan metrik performa berikut:
 ### 1. Setup & Flashing Firmware ESP32
 
 1. Pasang pustaka pendukung berikut melalui **Arduino Library Manager**:
-* `PubSubClient` by Nick O'Leary
-* `Adafruit SSD1306` & `Adafruit GFX Library`
-* `Keypad` by Mark Stanley & Alexander Brevig
+   * `PubSubClient` by Nick O'Leary
+   * `LiquidCrystal_I2C`
+2. Salin `power-meter/secrets.h.example` menjadi `power-meter/secrets.h`, lalu isi kredensial Wi-Fi dan **HiveMQ Cloud private** Anda:
+   ```cpp
+   #define WIFI_SSID_DEFAULT "NAMA_WIFI_ANDA"
+   #define WIFI_PASSWORD_DEFAULT "PASSWORD_WIFI_ANDA"
 
-
-2. Buka berkas `power-meter/power-meter.ino` pada Arduino IDE.
-3. Pastikan berkas `tinyml_inference.h` dan `tinyml_model.h` berada dalam satu direktori dengan berkas `.ino`.
-4. Sesuaikan kredensial Wi-Fi pada baris kode:
-```cpp
-const char* WIFI_SSID = "NAMA_WIFI_ANDA";
-const char* WIFI_PASSWORD = "PASSWORD_WIFI_ANDA";
-
-```
-
-
-5. Pilih board **DOIT ESP32 DEVKIT V1**, sambungkan kabel data micro-USB, dan tekan tombol **Upload**.
+   #define MQTT_HOST_DEFAULT "cluster-anda.s1.eu.hivemq.cloud"
+   #define MQTT_PORT_DEFAULT 8883
+   #define MQTT_USER_DEFAULT "USERNAME_MQTT"
+   #define MQTT_PASS_DEFAULT "PASSWORD_MQTT"
+   ```
+3. Buka berkas `power-meter/power-meter.ino` pada Arduino IDE.
+4. Pilih board **DOIT ESP32 DEVKIT V1**, **Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**, sambungkan kabel data micro-USB (upload pertama), dan tekan **Upload**. Update berikutnya dapat dilakukan lewat **ArduinoOTA**.
 
 ### 2. Menjalankan Backend FastAPI & Web Dashboard
 
@@ -204,10 +215,14 @@ Isi file `.env`:
 LLM_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxx
 KONTRAK_DAYA_VA=1300
 TARIF_PER_KWH=1444.70
-MQTT_BROKER=broker.hivemq.com
-MQTT_PORT=1883
-MQTT_TOPIC=elevate2026/powermeter/telemetry
-
+MQTT_HOST=cluster-anda.s1.eu.hivemq.cloud
+MQTT_PORT=8883
+MQTT_USERNAME=USERNAME_MQTT
+MQTT_PASSWORD=PASSWORD_MQTT
+MQTT_USE_TLS=true
+MQTT_TOPIC=jairu/powermeter/telemetry
+MQTT_RELAY_TOPIC=jairu/powermeter/relay/control
+MQTT_CONTROL_TOPIC=jairu/powermeter/control
 ```
 
 
@@ -227,18 +242,11 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 1. **Pemasangan Sensor**: Kaitkan sensor arus SCT-013-000 pada salah satu kabel fasa instalasi rumah tanpa memotong kabel (*non-invasive*), serta hubungkan soket sensor tegangan ZMPT101B ke stopkontak AC.
 2. **Penyalaan Alat**: Hubungkan adaptor 5V/2A ke terminal DC jack ESP32. Perangkat akan membaca saldo token dari kartu MicroSD dan menghubungkan diri ke jaringan Wi-Fi rumah.
-3. **Pengisian Saldo Token (Top-Up)**:
-* Ketik langsung nominal kWh tambahan yang dibeli (contoh: tekan `2` lalu `0` untuk 20 kWh) lewat keypad.
-* Tekan tombol **`#`** untuk mengonfirmasi dan menyimpan saldo baru ke MicroSD.
-* Tekan tombol **`*`** untuk membatalkan atau menghapus angka.
-
-
-4. **Navigasi Tombol Keypad**:
-* **`[0-9]`**: Memasukkan digit angka penambahan token listrik.
-* **`[#]`**: Konfirmasi simpan data input.
-* **`[*]`**: Hapus digit / Kembali ke tampilan beranda OLED.
-* **`[A] -> [B] -> [D]`**: Menu pintasan reset saldo menjadi 0,00 kWh.
-* **`[A] -> [B] -> [C] -> [D]`**: Menu format dan pembersihan total seluruh berkas di MicroSD.
-
-
-5. **Pemantauan & Rekomendasi**: Buka dasbor web di ponsel atau laptop untuk memantau profil daya aktif (W), daya semu (VA), proyeksi multi-horizon $Q_1–Q_4$, serta menjalankan saran pengalihan jadwal alat berdaya besar.
+3. **Pengisian & Reset Saldo Token (via Website)**:
+   * Buka dasbor web (`/`), masuk ke kartu **Manajemen Saldo Token**.
+   * Masukkan nominal kWh (atau klik preset cepat `+5`, `+10`, `+20`, `+50 kWh`), lalu klik **Tambah Saldo** (`TOPUP:<nilai>` ke `jairu/powermeter/control`).
+   * Untuk mengosongkan saldo ke `0 kWh`, klik **Hapus / Reset Saldo** (`RESET_SALDO`) lalu konfirmasi. Relay akan otomatis dimatikan saat saldo mencapai `0`.
+4. **Kontrol Relay & Remote Log**:
+   * Gunakan kartu **Kontrol Relay** di dasbor untuk menyalakan/mematikan beban via MQTT (`jairu/powermeter/relay/control`).
+   * Pantau log serial ESP32 tanpa kabel USB melalui Telnet: `nc <IP_ESP32> 23`.
+5. **Pemantauan & Rekomendasi**: Buka dasbor web di ponsel atau laptop untuk memantau profil daya aktif (W), daya semu (VA), proyeksi multi-horizon $Q_1–Q_4$, notifikasi WhatsApp, serta menjalankan saran pengalihan jadwal alat berdaya besar.
