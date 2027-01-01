@@ -532,6 +532,22 @@ async def notifications_page():
     return _serve_spa_index()
 
 
+@app.get("/manifest.webmanifest")
+async def pwa_manifest():
+    manifest_file = os.path.join(FRONTEND_DIST, "manifest.webmanifest")
+    if os.path.isfile(manifest_file):
+        return FileResponse(manifest_file, media_type="application/manifest+json")
+    raise HTTPException(status_code=404, detail="Manifest not found")
+
+
+@app.get("/sw.js")
+async def pwa_sw():
+    sw_file = os.path.join(FRONTEND_DIST, "sw.js")
+    if os.path.isfile(sw_file):
+        return FileResponse(sw_file, media_type="application/javascript")
+    raise HTTPException(status_code=404, detail="Service worker not found")
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
@@ -884,3 +900,15 @@ async def get_waha_qr():
     if img_data:
         return Response(content=img_data, media_type=mime or "image/png")
     raise HTTPException(status_code=404, detail="QR Code belum tersedia atau perangkat sudah terhubung")
+
+
+@app.get("/{full_path:path}")
+async def serve_spa_static(full_path: str):
+    """Serve static PWA assets (workbox, icons, registerSW.js) or SPA fallback."""
+    if full_path.startswith(("api/", "ws", "docs", "openapi.json", "redoc")):
+        raise HTTPException(status_code=404, detail="Not found")
+    candidate = os.path.join(FRONTEND_DIST, full_path)
+    if full_path and os.path.isfile(candidate):
+        if os.path.abspath(candidate).startswith(os.path.abspath(FRONTEND_DIST)):
+            return FileResponse(candidate)
+    return _serve_spa_index()

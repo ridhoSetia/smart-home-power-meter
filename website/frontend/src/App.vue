@@ -57,7 +57,7 @@ onUnmounted(() => {
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
-            class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border transition"
+            class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-full border transition"
             :class="
               route.path === item.to
                 ? 'bg-[#3B82F6]/15 text-[#E0E0E0] border-[#3B82F6]/30 font-semibold'
@@ -82,7 +82,7 @@ onUnmounted(() => {
 
       <div class="pt-3 border-t border-[#2E2E2E] w-full">
         <div
-          class="flex items-center gap-2.5 bg-[#1E1E1E] px-3 py-2 rounded-md border border-[#2E2E2E] text-xs"
+          class="flex items-center gap-2.5 bg-[#1E1E1E] px-3.5 py-2 rounded-full border border-[#2E2E2E] text-xs"
         >
           <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :class="statusDotClass" />
           <div class="min-w-0 leading-tight">
@@ -110,7 +110,7 @@ onUnmounted(() => {
         </div>
 
         <div
-          class="flex items-center gap-3 bg-[#121212] px-3 py-1.5 rounded-md border border-[#2E2E2E] flex-shrink-0"
+          class="flex items-center gap-3 bg-[#121212] px-3.5 py-1.5 rounded-full border border-[#2E2E2E] flex-shrink-0"
         >
           <span class="text-[#9E9E9E] text-xs whitespace-nowrap">
             Beban:

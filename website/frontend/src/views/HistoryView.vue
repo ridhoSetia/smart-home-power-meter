@@ -162,7 +162,7 @@ onMounted(() => {
 <template>
   <div class="space-y-5">
     <!-- Header & Filter Tanggal -->
-    <section class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-lg p-4 sm:p-5 space-y-4">
+    <section class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-[18px] p-4 sm:p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-base sm:text-lg font-bold text-[#E0E0E0]">
@@ -202,7 +202,7 @@ onMounted(() => {
           </div>
           <button
             type="button"
-            class="w-full sm:w-auto px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition font-medium inline-flex items-center justify-center gap-1.5"
+            class="w-full sm:w-auto px-4 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-full transition active:scale-[0.98] font-medium inline-flex items-center justify-center gap-1.5"
             @click="downloadCSV"
           >
             <FileSpreadsheet class="w-3.5 h-3.5" />
@@ -241,7 +241,7 @@ onMounted(() => {
           <button
             type="submit"
             :disabled="loading"
-            class="w-full bg-[#3B82F6] hover:bg-blue-600 text-white font-medium py-1.5 px-3 rounded-md text-xs md:text-sm transition flex items-center justify-center gap-1.5 min-h-[38px] disabled:opacity-60"
+            class="w-full bg-[#3B82F6] hover:bg-blue-600 text-white font-medium py-1.5 px-4 rounded-full text-xs md:text-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5 min-h-[38px] disabled:opacity-60"
           >
             <Filter class="w-3.5 h-3.5" />
             <span>Terapkan</span>
@@ -252,7 +252,7 @@ onMounted(() => {
 
     <!-- KPI Cards -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 md:gap-4">
-      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
           <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
             <span class="truncate">Total Konsumsi</span>
@@ -271,7 +271,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
           <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
             <span class="truncate">Beban Puncak</span>
@@ -287,7 +287,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
           <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
             <span class="truncate">Daya Aktif Puncak</span>
@@ -303,7 +303,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
           <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
             <span class="truncate">Rata-rata PF</span>
@@ -419,7 +419,7 @@ onMounted(() => {
     </section>
 
     <!-- Tabel Log Telemetri -->
-    <section class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-lg overflow-hidden">
+    <section class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-[18px] overflow-hidden">
       <div class="p-3.5 sm:p-4 border-b border-[#2E2E2E] bg-[#181818] flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <ListChecks class="w-4 h-4 text-[#3B82F6]" />

@@ -109,7 +109,7 @@ watch(
 
         <!-- Sheet / Dialog -->
         <div
-          class="relative z-10 w-full sm:max-w-md bg-[#111114] border border-[#232329] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden"
+          class="relative z-10 w-full sm:max-w-md bg-[#1E1E1E] border border-[#2E2E2E] rounded-t-[18px] sm:rounded-[18px] shadow-2xl overflow-hidden"
         >
           <!-- Header -->
           <div class="px-5 py-4 border-b border-[#1f1f24] flex items-center justify-between gap-3">
@@ -181,7 +181,7 @@ watch(
                   v-for="p in presets"
                   :key="p"
                   type="button"
-                  class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-[#232329] text-[11px] font-mono text-zinc-300 transition"
+                  class="px-3 py-1 rounded-full bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-[11px] font-mono text-[#D4D4D4] transition"
                   @click="setPreset(p)"
                 >
                   +{{ p }} kWh
@@ -191,7 +191,7 @@ watch(
               <button
                 type="submit"
                 :disabled="busy"
-                class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                class="w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50"
               >
                 <PlusCircle class="w-4 h-4" />
                 <span>Tambah Saldo</span>
@@ -208,7 +208,7 @@ watch(
               <button
                 type="button"
                 :disabled="busy"
-                class="px-3.5 py-2 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50 flex-shrink-0"
+                class="px-4 py-2 rounded-full bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 flex-shrink-0"
                 @click="handleReset"
               >
                 <Trash2 class="w-3.5 h-3.5" />

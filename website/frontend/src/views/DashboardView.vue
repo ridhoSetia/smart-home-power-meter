@@ -118,13 +118,13 @@ onUnmounted(() => {
   <div class="space-y-5">
     <!-- BARIS 1: Daya Aktif & Daya Semu -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-5 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between">
         <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">
           Daya Aktif (Beban Kerja)
         </span>
         <div class="py-4 flex items-center justify-center gap-4">
           <div
-            class="w-12 h-12 rounded-lg bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#3B82F6] flex items-center justify-center flex-shrink-0"
+            class="w-12 h-12 rounded-xl bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#3B82F6] flex items-center justify-center flex-shrink-0"
           >
             <Zap class="w-6 h-6" />
           </div>
@@ -137,13 +137,13 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-5 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between">
         <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">
           Daya Semu (Volt x Ampere)
         </span>
         <div class="py-4 flex items-center justify-center gap-4">
           <div
-            class="w-12 h-12 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center flex-shrink-0"
+            class="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center flex-shrink-0"
           >
             <Gauge class="w-6 h-6" />
           </div>
@@ -160,7 +160,7 @@ onUnmounted(() => {
     <!-- BARIS 2: Sisa Kuota Listrik (dengan tombol Kelola Saldo) & Estimasi Waktu -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div
-        class="rounded-lg border border-[#2E2E2E] overflow-hidden flex flex-col justify-between relative bg-gradient-to-b from-[#1E1E1E] via-[#2d3a0f] to-[#465a11] p-5 shadow-sm"
+        class="rounded-[18px] border border-[#2E2E2E] overflow-hidden flex flex-col justify-between relative bg-gradient-to-b from-[#1E1E1E] via-[#2d3a0f] to-[#465a11] p-5 shadow-sm"
       >
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-[#E0E0E0]/90 tracking-wide uppercase">
@@ -168,7 +168,7 @@ onUnmounted(() => {
           </span>
           <button
             type="button"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-black/35 hover:bg-black/55 border border-white/15 hover:border-white/30 text-[11px] font-semibold text-[#E0E0E0] transition cursor-pointer"
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/35 hover:bg-black/55 border border-white/15 hover:border-white/30 text-[11px] font-semibold text-[#E0E0E0] transition active:scale-[0.98] cursor-pointer"
             @click="saldoModalOpen = true"
           >
             <Wallet class="w-3.5 h-3.5 text-emerald-300" />
@@ -196,7 +196,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-5 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between">
         <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">
           Perkiraan Sisa Waktu Pemakaian
         </span>
@@ -223,7 +223,7 @@ onUnmounted(() => {
 
     <!-- BARIS 3: Parameter True-RMS -->
     <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-[18px] border border-[#2E2E2E]">
         <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">Tegangan Listrik (RMS)</span>
         <div class="mt-3 flex items-center gap-2.5">
           <Activity class="w-6 h-6 text-emerald-400" />
@@ -236,7 +236,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-[18px] border border-[#2E2E2E]">
         <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">Kuat Arus Beban (RMS)</span>
         <div class="mt-3 flex items-center gap-2.5">
           <Waves class="w-6 h-6 text-purple-400" />
@@ -249,7 +249,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-[18px] border border-[#2E2E2E]">
         <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">Faktor Daya (Cos φ)</span>
         <div class="mt-3 flex items-center gap-2.5">
           <Compass class="w-6 h-6 text-sky-400" />
@@ -264,7 +264,7 @@ onUnmounted(() => {
     </section>
 
     <!-- BARIS 4: Saran AI (LLM) -->
-    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden">
+    <section class="bg-[#1E1E1E] rounded-[18px] border border-[#2E2E2E] overflow-hidden">
       <div class="px-5 py-3 border-b border-[#2E2E2E] flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <Bot class="w-4 h-4 text-[#3B82F6]" />
@@ -283,7 +283,7 @@ onUnmounted(() => {
           <button
             type="button"
             :disabled="aiLoading"
-            class="px-3 py-1.5 rounded-md bg-[#3B82F6] hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-60"
+            class="px-4 py-1.5 rounded-full bg-[#3B82F6] hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60"
             @click="requestAI"
           >
             <Loader2 v-if="aiLoading" class="w-3.5 h-3.5 animate-spin" />
@@ -307,7 +307,7 @@ onUnmounted(() => {
           <p class="text-[#D4D4D4] leading-relaxed">{{ aiAdvice.ringkasan_kondisi }}</p>
           <div
             v-if="aiAdvice.tindakan_rekomendasi?.length"
-            class="bg-[#181818] p-3 rounded-md border border-[#2E2E2E] space-y-1.5"
+            class="border-l-2 border-[#3B82F6]/50 pl-3.5 py-1 space-y-1.5"
           >
             <span class="font-semibold text-[#E0E0E0] block text-xs">Rekomendasi Tindakan</span>
             <ul class="list-disc list-inside space-y-1 text-[#D4D4D4]">
@@ -337,7 +337,7 @@ onUnmounted(() => {
     </section>
 
     <!-- BARIS 5: Kontrol Relay -->
-    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden">
+    <section class="bg-[#1E1E1E] rounded-[18px] border border-[#2E2E2E] overflow-hidden">
       <div class="px-4 sm:px-5 py-3 border-b border-[#2E2E2E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
         <div class="flex items-center gap-2">
           <Power class="w-4 h-4 text-amber-400 flex-shrink-0" />
@@ -386,7 +386,7 @@ onUnmounted(() => {
               <button
                 type="button"
                 :disabled="relayBusy"
-                class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50"
+                class="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 transition active:scale-[0.98] disabled:opacity-50"
                 @click="handleRelay('on')"
               >
                 <Power class="w-3.5 h-3.5" /><span>ON</span>
@@ -394,7 +394,7 @@ onUnmounted(() => {
               <button
                 type="button"
                 :disabled="relayBusy"
-                class="px-3 py-1.5 rounded-md bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50"
+                class="px-4 py-1.5 rounded-full bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold flex items-center gap-1 transition active:scale-[0.98] disabled:opacity-50"
                 @click="handleRelay('off')"
               >
                 <Power class="w-3.5 h-3.5" /><span>OFF</span>

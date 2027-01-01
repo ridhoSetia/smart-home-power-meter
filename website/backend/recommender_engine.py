@@ -48,8 +48,8 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("GEMINI_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.1-flash-lite")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
-PERIODIC_S = float(os.getenv("LLM_PERIODIC_S", 600))
-MIN_INTERVAL_S = float(os.getenv("LLM_MIN_INTERVAL_S", 30))
+PERIODIC_S = float(os.getenv("LLM_PERIODIC_S", 900))
+MIN_INTERVAL_S = float(os.getenv("LLM_MIN_INTERVAL_S", 900))
 MANUAL_COOLDOWN_S = 15.0     # jeda minimum untuk tombol manual
 ERROR_BACKOFF_S = 120.0      # jeda panggilan otomatis setelah error/limit
 HTTP_TIMEOUT_S = 25
@@ -105,15 +105,13 @@ class LLMAdvisor:
                 "advice": self._cache}
 
     async def on_telemetry(self, telemetry: Dict[str, Any], dss: Dict[str, Any]) -> None:
-        """Dipanggil tiap paket MQTT (2 dtk). Hanya memanggil LLM bila syarat terpenuhi:
-        transisi status DSS, atau cache kosong, atau sudah >= PERIODIC_S."""
+        """Dipanggil tiap paket MQTT. Dipaksa hanya memanggil LLM maksimal sekali tiap PERIODIC_S
+        (default 900 detik / 15 menit) agar tidak menghabiskan kuota API harian."""
         if not self.enabled or self._lock.locked():
             return
         now = time.monotonic()
-        state = dss.get("status")
-        wanted = (self._cache is None or state != self._last_state
-                  or now - self._last_call >= PERIODIC_S)
-        allowed = now >= self._blocked_until and now - self._last_call >= MIN_INTERVAL_S
+        wanted = (self._cache is None or now - self._last_call >= PERIODIC_S)
+        allowed = now >= self._blocked_until and (self._cache is None or now - self._last_call >= MIN_INTERVAL_S)
         if wanted and allowed:
             await self._refresh(telemetry, dss)
 

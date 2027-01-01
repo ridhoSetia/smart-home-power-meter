@@ -23,7 +23,14 @@ import {
   Eye,
   X,
   Inbox,
+  Download,
+  Smartphone,
 } from 'lucide-vue-next'
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
 
 interface WahaSession {
   status?: string
@@ -70,6 +77,39 @@ const toast = ref<{ text: string; type: 'success' | 'error' } | null>(null)
 let toastTimer: number | null = null
 let sessionPollTimer: number | null = null
 let qrPollTimer: number | null = null
+
+const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null)
+const isPwaInstalled = ref(false)
+const installingPwa = ref(false)
+
+function handleBeforeInstallPrompt(e: Event) {
+  e.preventDefault()
+  deferredInstallPrompt.value = e as BeforeInstallPromptEvent
+}
+
+function handleAppInstalled() {
+  isPwaInstalled.value = true
+  deferredInstallPrompt.value = null
+  showToast('Aplikasi JAIRU berhasil dipasang!')
+}
+
+async function installPwa() {
+  if (!deferredInstallPrompt.value) {
+    showToast('Gunakan menu browser → Tambahkan ke Layar Utama / Install App.', 'error')
+    return
+  }
+  installingPwa.value = true
+  try {
+    await deferredInstallPrompt.value.prompt()
+    const { outcome } = await deferredInstallPrompt.value.userChoice
+    if (outcome === 'accepted') {
+      isPwaInstalled.value = true
+      deferredInstallPrompt.value = null
+    }
+  } finally {
+    installingPwa.value = false
+  }
+}
 
 const confirmState = ref<{
   open: boolean
@@ -396,12 +436,20 @@ onMounted(() => {
   loadAlertConfig()
   loadNotificationLogs()
   sessionPollTimer = window.setInterval(refreshWahaSession, 15_000)
+
+  isPwaInstalled.value =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+  window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  window.addEventListener('appinstalled', handleAppInstalled)
 })
 
 onUnmounted(() => {
   if (sessionPollTimer) clearInterval(sessionPollTimer)
   if (qrPollTimer) clearInterval(qrPollTimer)
   if (toastTimer) clearTimeout(toastTimer)
+  window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  window.removeEventListener('appinstalled', handleAppInstalled)
 })
 </script>
 
@@ -422,8 +470,45 @@ onUnmounted(() => {
       <span>{{ toast.text }}</span>
     </div>
 
+    <!-- PANEL 0: INSTALL APLIKASI (PWA) -->
+    <section
+      v-if="!isPwaInstalled"
+      class="bg-[#1E1E1E] rounded-[18px] border border-[#2E2E2E] p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div class="flex items-center gap-3 min-w-0">
+        <div
+          class="w-9 h-9 rounded-md bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#3B82F6] flex items-center justify-center flex-shrink-0"
+        >
+          <Smartphone class="w-4 h-4" />
+        </div>
+        <div class="min-w-0">
+          <h2 class="text-sm font-bold text-[#E0E0E0] tracking-wide">
+            Install Aplikasi (PWA)
+          </h2>
+          <p class="text-[11px] text-[#9E9E9E] mt-0.5">
+            <template v-if="deferredInstallPrompt">
+              Pasang JAIRU di layar utama untuk akses cepat seperti aplikasi native.
+            </template>
+            <template v-else>
+              Buka menu browser &rarr; <strong>Tambahkan ke Layar Utama</strong> / <strong>Install App</strong>.
+            </template>
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        :disabled="installingPwa"
+        class="w-full sm:w-auto justify-center px-4 py-2 rounded-full bg-[#3B82F6] hover:bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50 flex-shrink-0"
+        @click="installPwa"
+      >
+        <Download class="w-3.5 h-3.5" />
+        <span>{{ installingPwa ? 'Memasang...' : 'Install Aplikasi' }}</span>
+      </button>
+    </section>
+
     <!-- PANEL 1: MANAJEMEN SESI GATEWAY WHATSAPP (WAHA) -->
-    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden shadow-sm">
+    <section class="bg-[#1E1E1E] rounded-[18px] border border-[#2E2E2E] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#2E2E2E] flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <div class="w-7 h-7 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center flex-shrink-0">
@@ -467,12 +552,12 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
-        <div class="md:col-span-2 space-y-4">
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-wrap items-center justify-between gap-3">
+      <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+        <div class="md:col-span-2 divide-y divide-[#2E2E2E]">
+          <div class="pb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-xs text-[#9E9E9E]">Status Koneksi Sesi:</div>
-              <div class="flex flex-wrap items-center gap-2 mt-1">
+              <div class="text-xs text-[#9E9E9E]">Status Koneksi Sesi</div>
+              <div class="flex flex-wrap items-center gap-2 mt-1.5">
                 <span class="px-3 py-1 rounded-full text-xs font-bold uppercase border" :class="sessionBadge.class">
                   {{ sessionBadge.label }}
                 </span>
@@ -480,12 +565,12 @@ onUnmounted(() => {
               </div>
             </div>
             <div class="text-left sm:text-right w-full sm:w-auto">
-              <div class="text-xs text-[#9E9E9E]">Nomor WhatsApp Terhubung:</div>
+              <div class="text-xs text-[#9E9E9E]">Nomor WhatsApp Terhubung</div>
               <div class="text-sm font-bold text-[#E0E0E0] mt-0.5 tabular-nums">{{ connectedPhone }}</div>
             </div>
           </div>
 
-          <div class="p-4 rounded-lg bg-[#181818]/60 border border-[#2E2E2E] text-xs text-[#9E9E9E] space-y-2">
+          <div class="pt-4 text-xs text-[#9E9E9E] space-y-2">
             <div class="font-bold text-[#E0E0E0] flex items-center gap-1.5">
               <QrCode class="w-4 h-4 text-emerald-400" />
               <span>Cara Menghubungkan WhatsApp:</span>
@@ -502,7 +587,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="flex flex-col items-center justify-center p-4 bg-[#181818] rounded-lg border border-[#2E2E2E] text-center min-h-[220px]">
+        <div class="flex flex-col items-center justify-center p-4 md:border-l md:border-[#2E2E2E] text-center min-h-[220px]">
           <div v-if="sessionStatus === 'STARTING' || sessionStatus === 'UNKNOWN'" class="space-y-2 py-6 text-xs text-[#9E9E9E]">
             <Loader2 class="w-8 h-8 animate-spin text-emerald-400 mx-auto" />
             <p>Memuat status QR Code...</p>
@@ -546,7 +631,7 @@ onUnmounted(() => {
     </section>
 
     <!-- PANEL 2: KONFIGURASI PENERIMA & ATURAN ALERT -->
-    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden shadow-sm">
+    <section class="bg-[#1E1E1E] rounded-[18px] border border-[#2E2E2E] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#2E2E2E] flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <SlidersHorizontal class="w-4 h-4 text-[#3B82F6]" />
@@ -559,8 +644,8 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <form class="p-5 space-y-5" @submit.prevent="saveAlertConfig">
-        <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <form class="divide-y divide-[#2E2E2E]" @submit.prevent="saveAlertConfig">
+        <div class="p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div class="w-full sm:flex-1 sm:min-w-[240px] space-y-1.5">
             <label for="inputPhone" class="block text-xs font-semibold text-[#E0E0E0]">
               Nomor WhatsApp Penerima Alert
@@ -589,9 +674,9 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-[#2E2E2E]">
           <!-- Alert 1: Overload -->
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="p-5 flex flex-col gap-3 md:border-b md:border-r border-[#2E2E2E]">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <AlertTriangle class="w-4 h-4 text-rose-400" />
@@ -628,7 +713,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Alert 2: Runway 12h -->
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="p-5 flex flex-col gap-3 md:border-b border-[#2E2E2E]">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <Clock class="w-4 h-4 text-amber-400" />
@@ -656,7 +741,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Alert 3: Runway 6h -->
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="p-5 flex flex-col gap-3 md:border-b md:border-r border-[#2E2E2E]">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <AlarmClock class="w-4 h-4 text-rose-500" />
@@ -684,7 +769,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Alert 4: Dawn Risk -->
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="p-5 flex flex-col gap-3 md:border-b border-[#2E2E2E]">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <Moon class="w-4 h-4 text-indigo-400" />
@@ -712,7 +797,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Alert 5: Cutoff -->
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="p-5 flex flex-col gap-3 md:border-b md:border-r border-[#2E2E2E]">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <Power class="w-4 h-4 text-rose-400" />
@@ -740,7 +825,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Alert 6: Top-Up -->
-          <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="p-5 flex flex-col gap-3 md:border-b border-[#2E2E2E]">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <CheckCircle2 class="w-4 h-4 text-emerald-400" />
@@ -768,7 +853,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Alert 7: Daily Digest -->
-          <div class="md:col-span-2 p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col gap-3">
+          <div class="md:col-span-2 p-5 flex flex-col gap-3">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <Bot class="w-4 h-4 text-purple-400" />
@@ -800,11 +885,11 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="pt-2 flex justify-end">
+        <div class="p-5 flex justify-end">
           <button
             type="submit"
             :disabled="saving"
-            class="px-5 py-2.5 rounded-md bg-[#3B82F6] hover:bg-blue-600 text-white text-xs font-bold flex items-center gap-2 transition shadow-md disabled:opacity-60"
+            class="px-5 py-2.5 rounded-full bg-[#3B82F6] hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-2 transition active:scale-[0.98] disabled:opacity-60"
           >
             <Loader2 v-if="saving" class="w-4 h-4 animate-spin" />
             <Save v-else class="w-4 h-4" />
@@ -815,7 +900,7 @@ onUnmounted(() => {
     </section>
 
     <!-- PANEL 3: LOG RIWAYAT NOTIFIKASI (AUDIT TRAIL) -->
-    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden shadow-sm">
+    <section class="bg-[#1E1E1E] rounded-[18px] border border-[#2E2E2E] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#2E2E2E] flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <History class="w-4 h-4 text-amber-400" />

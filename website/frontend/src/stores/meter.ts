@@ -68,7 +68,7 @@ export const useMeterStore = defineStore('meter', () => {
   const connectionLabel = computed(() => {
     switch (connectionState.value) {
       case 'live':
-        return 'Live · ESP32 Terhubung'
+        return 'ESP32 Terhubung'
       case 'waiting':
         return 'Menunggu Data ESP32'
       case 'stale':
