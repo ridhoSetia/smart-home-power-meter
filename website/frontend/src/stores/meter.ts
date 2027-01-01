@@ -44,6 +44,7 @@ export const useMeterStore = defineStore('meter', () => {
   const q3 = ref(0)
   const q4 = ref(0)
   const timestamp = ref('')
+  const lastForecastTimestamp = ref('')
   const kontrakDayaVa = ref(1300)
   const tarifPerKwh = ref(1444.7)
   const deviceReady = ref(false)
@@ -96,10 +97,24 @@ export const useMeterStore = defineStore('meter', () => {
     pf.value = Number(data.pf ?? 0)
     saldoKwh.value = Number(data.saldo_kwh ?? 0)
     runwayHours.value = Number(data.runway_hours ?? 0)
-    q1.value = Number(data.q1 ?? 0)
-    q2.value = Number(data.q2 ?? 0)
-    q3.value = Number(data.q3 ?? 0)
-    q4.value = Number(data.q4 ?? 0)
+    const nextQ1 = Number(data.q1 ?? 0)
+    const nextQ2 = Number(data.q2 ?? 0)
+    const nextQ3 = Number(data.q3 ?? 0)
+    const nextQ4 = Number(data.q4 ?? 0)
+    const hasForecast = nextQ1 > 0 || nextQ2 > 0 || nextQ3 > 0 || nextQ4 > 0
+    const forecastChanged =
+      nextQ1 !== q1.value ||
+      nextQ2 !== q2.value ||
+      nextQ3 !== q3.value ||
+      nextQ4 !== q4.value
+    if (hasForecast && (forecastChanged || !lastForecastTimestamp.value)) {
+      lastForecastTimestamp.value = data.timestamp || timestamp.value
+    }
+
+    q1.value = nextQ1
+    q2.value = nextQ2
+    q3.value = nextQ3
+    q4.value = nextQ4
     if (data.timestamp) timestamp.value = data.timestamp
     if (data.kontrak_daya_va) kontrakDayaVa.value = Number(data.kontrak_daya_va)
     if (data.tarif_per_kwh) tarifPerKwh.value = Number(data.tarif_per_kwh)
@@ -225,6 +240,7 @@ export const useMeterStore = defineStore('meter', () => {
     q3,
     q4,
     timestamp,
+    lastForecastTimestamp,
     kontrakDayaVa,
     tarifPerKwh,
     deviceReady,

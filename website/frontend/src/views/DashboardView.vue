@@ -451,7 +451,7 @@ onUnmounted(() => {
           :q2="meter.q2"
           :q3="meter.q3"
           :q4="meter.q4"
-          :timestamp="meter.timestamp"
+          :timestamp="meter.lastForecastTimestamp"
         />
 
         <div class="mt-4 pt-3 border-t border-[#2E2E2E] text-xs text-[#9E9E9E] text-center tabular-nums">
