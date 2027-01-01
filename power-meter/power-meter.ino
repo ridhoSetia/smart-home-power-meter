@@ -84,11 +84,7 @@ void setup() {
   analogSetAttenuation(ADC_11db);
 
   Wire.begin(21, 22);
-  lcd.init();
-  lcd.backlight();
-
-  lcd.createChar(1, charEnter);
-  lcd.createChar(2, charBackspace);
+  reinitLCD();
 
   lcd.clear();
   lcdInvalidate();

@@ -46,6 +46,7 @@ void setRelay(bool state) {
   is_relay_on = state;
   digitalWrite(PIN_RELAY, state ? RELAY_ON : RELAY_OFF);
   saveRelayStateToSD(state);
+  scheduleLcdReinit(150);
   Serial.printf("[RELAY] Status: %s (Tersimpan di SD)\n", state ? "ON" : "OFF");
 }
 

@@ -24,8 +24,10 @@
 #define LCD_COLS 16
 #define LCD_ROWS 2
 
-#define LCD_PAGE_COUNT 6
+#define LCD_PAGE_COUNT 5
 #define LCD_PAGE_INTERVAL_MS 6000
+#define LCD_REINIT_INTERVAL_MS 60000
+#define LCD_I2C_CLOCK_HZ 50000
 
 // ================= MICRO SD CARD (VSPI: CS=5, MOSI=23, MISO=19, SCK=18) =================
 #define SD_CS_PIN 5
@@ -49,8 +51,8 @@ extern const int DAYLIGHT_OFFSET_SEC;
 #define SAMPLING_PERIOD_MS 200
 #define MAX_SAMPLES 400
 
-#define V_CAL 5581.51f
-#define I_CAL 111.53f
+#define V_CAL 5678.16f
+#define I_CAL 266.10f
 #define PHASE_SAMPLE_SHIFT -1
 #define FINE_PHASE_TUNE 0.00f
 #define NO_LOAD_CURRENT_THRESHOLD 0.015f
@@ -69,6 +71,9 @@ extern const char* FILE_BUFFER;
 extern const char* FILE_BUFF_TMP;
 
 extern LiquidCrystal_I2C lcd;
+extern byte charEnter[8];
+extern byte charBackspace[8];
+void scheduleLcdReinit(unsigned long delayMs = 150);
 
 extern String mqttClientId;
 extern WiFiClientSecure espClient;

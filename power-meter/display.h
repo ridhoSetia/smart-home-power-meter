@@ -5,9 +5,30 @@
 
 // Cache isi layar LCD agar tidak berkedip
 static char lcdCache[LCD_ROWS][LCD_COLS + 1];
+static unsigned long lastLcdReinit = 0;
+static bool lcdReinitPending = false;
+static unsigned long lcdReinitRequestedAt = 0;
+static unsigned long lcdReinitDelayMs = 0;
 
 void lcdInvalidate() {
   memset(lcdCache, 0, sizeof(lcdCache));
+}
+
+void scheduleLcdReinit(unsigned long delayMs) {
+  lcdReinitPending = true;
+  lcdReinitRequestedAt = millis();
+  lcdReinitDelayMs = delayMs;
+}
+
+void reinitLCD() {
+  lcd.init();
+  Wire.setClock(LCD_I2C_CLOCK_HZ);
+  lcd.backlight();
+  lcd.createChar(1, charEnter);
+  lcd.createChar(2, charBackspace);
+  lcdInvalidate();
+  lastLcdReinit = millis();
+  lcdReinitPending = false;
 }
 
 void lcdPrintLine(uint8_t row, const char* text) {
@@ -36,7 +57,21 @@ bool getTimeNonBlocking(struct tm* ti) {
 
 void updateLCD() {
   unsigned long now = millis();
-  if (now - prevPageSwitch >= LCD_PAGE_INTERVAL_MS) {
+
+  bool periodicReinitDue = (now - lastLcdReinit >= LCD_REINIT_INTERVAL_MS);
+  bool scheduledReinitDue = lcdReinitPending && (now - lcdReinitRequestedAt >= lcdReinitDelayMs);
+  if (periodicReinitDue || scheduledReinitDue) {
+    reinitLCD();
+  }
+
+  unsigned long pageInterval = LCD_PAGE_INTERVAL_MS;
+  if (lcd_page == 1 || lcd_page == 2) {
+    pageInterval = 3000;
+  } else if (lcd_page >= 4) {
+    pageInterval = 1000;
+  }
+
+  if (now - prevPageSwitch >= pageInterval) {
     prevPageSwitch = now;
     lcd_page = (lcd_page + 1) % LCD_PAGE_COUNT;
     lcdInvalidate();
@@ -51,8 +86,8 @@ void updateLCD() {
       break;
 
     case 1:
-      snprintf(l1, sizeof(l1), "Daya Aktif:%1.1fW", p_active_stable);
-      snprintf(l2, sizeof(l2), "Daya Semu:%1.1fVA", p_apparent_stable);
+      snprintf(l1, sizeof(l1), "Aktif:%1.1fW", p_active_stable);
+      snprintf(l2, sizeof(l2), "Semu:%1.1fVA", p_apparent_stable);
       break;
 
     case 2:
@@ -67,12 +102,7 @@ void updateLCD() {
         snprintf(l1, sizeof(l1), "Saldo:%3.0f kWh", (float)saldo_token_kwh);
       }
       snprintf(l2, sizeof(l2), "Sisa:%6.2f Jam", token_runway_hours);
-      break;
-
-    case 4:
-      snprintf(l1, sizeof(l1), "Q1:%4.2f Q2:%4.2f", predicted_q[0], predicted_q[1]);
-      snprintf(l2, sizeof(l2), "Q3:%4.2f Q4:%4.2f", predicted_q[2], predicted_q[3]);
-      break;
+      break;  
 
     default:
       {
