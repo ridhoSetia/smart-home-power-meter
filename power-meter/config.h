@@ -51,8 +51,8 @@ extern const int DAYLIGHT_OFFSET_SEC;
 #define SAMPLING_PERIOD_MS 200
 #define MAX_SAMPLES 400
 
-#define V_CAL 5678.16f
-#define I_CAL 266.10f
+#define V_CAL 5627.01f
+#define I_CAL 276.74f
 #define PHASE_SAMPLE_SHIFT -1
 #define FINE_PHASE_TUNE 0.00f
 #define NO_LOAD_CURRENT_THRESHOLD 0.015f
