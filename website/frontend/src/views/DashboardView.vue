@@ -416,7 +416,7 @@ onUnmounted(() => {
 
     <!-- BARIS 6: Live Chart & Proyeksi 24 Jam -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="lg:col-span-2 bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col">
+      <div class="lg:col-span-2 bg-[#1E1E1E] p-5 rounded-[18px] border border-[#2E2E2E] flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div>
             <h3 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
@@ -437,7 +437,7 @@ onUnmounted(() => {
         <LivePowerChart :points="meter.livePoints" :contract-va="meter.kontrakDayaVa" />
       </div>
 
-      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-5 rounded-[18px] border border-[#2E2E2E] flex flex-col justify-between">
         <div>
           <h3 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
             <BarChart3 class="w-4 h-4 text-[#3B82F6]" />

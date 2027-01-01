@@ -321,7 +321,7 @@ onMounted(() => {
 
     <!-- Charts -->
     <section class="space-y-4 md:space-y-5">
-      <div class="bg-[#1E1E1E] p-3.5 sm:p-5 rounded-lg border border-[#2E2E2E] overflow-hidden min-w-0">
+      <div class="bg-[#1E1E1E] p-3.5 sm:p-5 rounded-[18px] border border-[#2E2E2E] overflow-hidden min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
@@ -347,7 +347,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-[18px] border border-[#2E2E2E] overflow-hidden min-w-0">
         <div class="mb-3">
           <h2 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
             <Activity class="w-4 h-4 text-emerald-400" />
@@ -371,7 +371,7 @@ onMounted(() => {
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-5">
-        <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+        <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-[18px] border border-[#2E2E2E] overflow-hidden min-w-0">
           <div class="mb-3">
             <h2 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
               <Wallet class="w-4 h-4 text-emerald-400" />
@@ -395,7 +395,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+        <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-[18px] border border-[#2E2E2E] overflow-hidden min-w-0">
           <div class="mb-3">
             <h2 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
               <Network class="w-4 h-4 text-[#3B82F6]" />
