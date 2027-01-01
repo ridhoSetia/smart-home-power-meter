@@ -24,3 +24,10 @@ website/data/waha/
 # MicroSD data dumps
 *.dat
 *.zip
+
+# Node / Frontend (Vue + Vite + PWA)
+node_modules/
+dist/
+dev-dist/
+.vite/
+*.local
