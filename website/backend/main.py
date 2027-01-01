@@ -766,6 +766,29 @@ async def topup_saldo(request: Request):
         raise HTTPException(status_code=500, detail=f"Gagal publish MQTT: {e}")
 
 
+@app.post("/api/saldo/deduct")
+async def deduct_saldo(request: Request):
+    """Publish perintah kurangi saldo ke topic control MQTT."""
+    data = await request.json()
+    amount = data.get("amount")
+    if amount is None:
+        raise HTTPException(status_code=400, detail="Jumlah pengurangan (amount) harus ada")
+
+    try:
+        amount_float = float(amount)
+        if not math.isfinite(amount_float) or amount_float <= 0:
+            raise HTTPException(status_code=400, detail="Jumlah pengurangan harus lebih dari 0 kWh")
+        payload = f"DEDUCT:{amount_float:.2f}"
+        mqtt_client.publish(MQTT_CONTROL_TOPIC, payload, qos=1)
+        return {"status": "success", "amount": amount_float, "published": payload, "topic": MQTT_CONTROL_TOPIC}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Amount harus berupa angka")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal publish MQTT: {e}")
+
+
 @app.post("/api/saldo/reset")
 async def reset_saldo():
     """Publish perintah reset saldo ke 0 via MQTT."""

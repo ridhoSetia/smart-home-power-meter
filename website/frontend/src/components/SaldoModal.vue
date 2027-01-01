@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
-import { X, Wallet, PlusCircle, Trash2 } from 'lucide-vue-next'
+import { X, Wallet, PlusCircle, MinusCircle, Trash2 } from 'lucide-vue-next'
 import { useMeterStore } from '../stores/meter'
 
 const props = defineProps<{
@@ -45,6 +45,27 @@ async function handleTopup() {
   busy.value = true
   try {
     const res = await meter.topupSaldo(amount)
+    showFeedback(res.message, !res.ok)
+    if (res.ok) amountInput.value = ''
+  } catch {
+    showFeedback('Koneksi ke server gagal.', true)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function handleDeduct() {
+  if (busy.value) return
+  const amount = parseFloat(amountInput.value)
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showFeedback('Masukkan jumlah kWh yang valid (lebih dari 0).', true)
+    inputRef.value?.focus()
+    return
+  }
+
+  busy.value = true
+  try {
+    const res = await meter.deductSaldo(amount)
     showFeedback(res.message, !res.ok)
     if (res.ok) amountInput.value = ''
   } catch {
@@ -154,7 +175,7 @@ watch(
             <!-- Topup Form -->
             <form class="space-y-3" @submit.prevent="handleTopup">
               <label for="saldo-input" class="block text-xs font-medium text-zinc-300">
-                Tambah Saldo Token (kWh)
+                Jumlah Saldo Token (kWh)
               </label>
               <div class="relative">
                 <input
@@ -184,18 +205,29 @@ watch(
                   class="px-3 py-1 rounded-full bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-[11px] font-mono text-[#D4D4D4] transition"
                   @click="setPreset(p)"
                 >
-                  +{{ p }} kWh
+                  {{ p }} kWh
                 </button>
               </div>
 
-              <button
-                type="submit"
-                :disabled="busy"
-                class="w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50"
-              >
-                <PlusCircle class="w-4 h-4" />
-                <span>Tambah Saldo</span>
-              </button>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button
+                  type="submit"
+                  :disabled="busy"
+                  class="w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50"
+                >
+                  <PlusCircle class="w-4 h-4" />
+                  <span>Tambah Saldo</span>
+                </button>
+                <button
+                  type="button"
+                  :disabled="busy"
+                  class="w-full py-2.5 rounded-full bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-50"
+                  @click="handleDeduct"
+                >
+                  <MinusCircle class="w-4 h-4" />
+                  <span>Kurangi Saldo</span>
+                </button>
+              </div>
             </form>
 
             <!-- Reset Section -->

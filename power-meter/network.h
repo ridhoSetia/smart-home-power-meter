@@ -96,6 +96,18 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
         telnetPrintf("[SALDO] Top-up +%.2f kWh -> Saldo baru: %.6f kWh\n", amount, saldo_token_kwh);
         publishTelemetry();
       }
+    } else if (message.startsWith("DEDUCT:")) {
+      double amount = message.substring(7).toDouble();
+      if (amount > 0.0) {
+        saldo_token_kwh -= amount;
+        if (saldo_token_kwh < 0.0) saldo_token_kwh = 0.0;
+        saveSaldoToSD(saldo_token_kwh);
+        if (saldo_token_kwh <= 0.0 && is_relay_on) {
+          setRelay(false);
+        }
+        telnetPrintf("[SALDO] Kurangi -%.2f kWh -> Saldo baru: %.6f kWh\n", amount, saldo_token_kwh);
+        publishTelemetry();
+      }
     } else if (message == "RESET_SALDO") {
       saldo_token_kwh = 0.0;
       saveSaldoToSD(0.0);

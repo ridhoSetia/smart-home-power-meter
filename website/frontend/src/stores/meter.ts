@@ -221,6 +221,19 @@ export const useMeterStore = defineStore('meter', () => {
     return { ok: false, message: json.detail || 'Gagal mengirim perintah tambah saldo' }
   }
 
+  async function deductSaldo(amount: number) {
+    const res = await fetch('/api/saldo/deduct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount }),
+    })
+    const json = await res.json()
+    if (res.ok && json.status === 'success') {
+      return { ok: true, message: `Perintah ${json.published || `DEDUCT:${amount.toFixed(2)}`} terkirim` }
+    }
+    return { ok: false, message: json.detail || 'Gagal mengirim perintah kurangi saldo' }
+  }
+
   async function resetSaldo() {
     const res = await fetch('/api/saldo/reset', { method: 'POST' })
     const json = await res.json()
@@ -258,6 +271,7 @@ export const useMeterStore = defineStore('meter', () => {
     disconnect,
     setRelay,
     topupSaldo,
+    deductSaldo,
     resetSaldo,
   }
 })
