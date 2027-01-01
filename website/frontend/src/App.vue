@@ -95,7 +95,7 @@ onUnmounted(() => {
     </aside>
 
     <!-- Main Shell -->
-    <div class="flex-1 md:pl-64 flex flex-col min-h-screen pb-16 md:pb-0">
+    <div class="flex-1 min-w-0 md:pl-64 flex flex-col min-h-screen pb-16 md:pb-0">
       <!-- Top Breadcrumb / Load Bar -->
       <header
         class="sticky top-0 z-30 bg-[#181818]/95 backdrop-blur border-b border-[#2E2E2E] px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4 text-xs text-[#9E9E9E]"
@@ -128,7 +128,7 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+      <main class="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 overflow-x-hidden">
         <RouterView />
       </main>
 

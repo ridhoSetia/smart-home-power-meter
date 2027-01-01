@@ -173,11 +173,11 @@ onMounted(() => {
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex rounded-full border border-[#2E2E2E] p-0.5 bg-[#121212]">
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="inline-flex flex-1 sm:flex-none rounded-full border border-[#2E2E2E] p-0.5 bg-[#121212]">
             <button
               type="button"
-              class="px-3 py-1 text-xs rounded-full font-medium transition"
+              class="flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 sm:py-1 text-xs rounded-full font-medium transition whitespace-nowrap"
               :class="activePreset === 'today' ? 'bg-[#262626] text-[#E0E0E0]' : 'text-[#9E9E9E] hover:text-[#E0E0E0]'"
               @click="setPreset('today')"
             >
@@ -185,7 +185,7 @@ onMounted(() => {
             </button>
             <button
               type="button"
-              class="px-3 py-1 text-xs rounded-full font-medium transition"
+              class="flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 sm:py-1 text-xs rounded-full font-medium transition whitespace-nowrap"
               :class="activePreset === '7days' ? 'bg-[#262626] text-[#E0E0E0]' : 'text-[#9E9E9E] hover:text-[#E0E0E0]'"
               @click="setPreset('7days')"
             >
@@ -193,7 +193,7 @@ onMounted(() => {
             </button>
             <button
               type="button"
-              class="px-3 py-1 text-xs rounded-full font-medium transition"
+              class="flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 sm:py-1 text-xs rounded-full font-medium transition whitespace-nowrap"
               :class="activePreset === '30days' ? 'bg-[#262626] text-[#E0E0E0]' : 'text-[#9E9E9E] hover:text-[#E0E0E0]'"
               @click="setPreset('30days')"
             >
@@ -202,7 +202,7 @@ onMounted(() => {
           </div>
           <button
             type="button"
-            class="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition font-medium inline-flex items-center gap-1.5"
+            class="w-full sm:w-auto px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition font-medium inline-flex items-center justify-center gap-1.5"
             @click="downloadCSV"
           >
             <FileSpreadsheet class="w-3.5 h-3.5" />
@@ -251,19 +251,19 @@ onMounted(() => {
     </section>
 
     <!-- KPI Cards -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-      <div class="bg-[#1E1E1E] p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 md:gap-4">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
-          <span class="text-xs text-[#9E9E9E] font-medium flex items-center justify-between">
-            <span>Total Konsumsi Terukur</span>
-            <Calculator class="w-4 h-4 text-[#9E9E9E]" />
+          <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
+            <span class="truncate">Total Konsumsi</span>
+            <Calculator class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#9E9E9E] flex-shrink-0" />
           </span>
-          <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-[#E0E0E0] mt-1 flex items-baseline gap-1">
-            <span>{{ formattedKwh }}</span>
-            <span class="text-xs text-[#9E9E9E] font-normal">kWh</span>
+          <div class="text-xl sm:text-3xl font-extrabold tabular-nums text-[#E0E0E0] mt-1 flex items-baseline gap-1">
+            <span class="truncate">{{ formattedKwh }}</span>
+            <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-normal">kWh</span>
           </div>
         </div>
-        <div class="mt-3 pt-2 border-t border-[#2E2E2E] text-[11px] text-[#9E9E9E]">
+        <div class="mt-2.5 sm:mt-3 pt-2 border-t border-[#2E2E2E] text-[10px] sm:text-[11px] text-[#9E9E9E] truncate">
           Est. Biaya:
           <span class="font-semibold text-amber-400 tabular-nums">
             Rp {{ (summary.estimated_cost_rp || 0).toLocaleString('id-ID') }}
@@ -271,49 +271,49 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
-          <span class="text-xs text-[#9E9E9E] font-medium flex items-center justify-between">
-            <span>Beban Semu Puncak</span>
-            <TrendingUp class="w-4 h-4 text-amber-400" />
+          <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
+            <span class="truncate">Beban Puncak</span>
+            <TrendingUp class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 flex-shrink-0" />
           </span>
-          <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-400 mt-1 flex items-baseline gap-1">
-            <span>{{ summary.peak_va }}</span>
-            <span class="text-xs text-[#9E9E9E] font-normal">VA</span>
+          <div class="text-xl sm:text-3xl font-extrabold tabular-nums text-amber-400 mt-1 flex items-baseline gap-1">
+            <span class="truncate">{{ summary.peak_va }}</span>
+            <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-normal">VA</span>
           </div>
         </div>
-        <div class="mt-3 pt-2 border-t border-[#2E2E2E] text-[11px] text-[#9E9E9E]">
+        <div class="mt-2.5 sm:mt-3 pt-2 border-t border-[#2E2E2E] text-[10px] sm:text-[11px] text-[#9E9E9E] truncate">
           Daya <span class="font-semibold text-[#E0E0E0] tabular-nums">{{ contractLimit }} VA</span>
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
-          <span class="text-xs text-[#9E9E9E] font-medium flex items-center justify-between">
-            <span>Daya Aktif Puncak</span>
-            <Zap class="w-4 h-4 text-[#3B82F6]" />
+          <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
+            <span class="truncate">Daya Aktif Puncak</span>
+            <Zap class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#3B82F6] flex-shrink-0" />
           </span>
-          <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-[#3B82F6] mt-1 flex items-baseline gap-1">
-            <span>{{ summary.peak_watt }}</span>
-            <span class="text-xs text-[#9E9E9E] font-normal">Watt</span>
+          <div class="text-xl sm:text-3xl font-extrabold tabular-nums text-[#3B82F6] mt-1 flex items-baseline gap-1">
+            <span class="truncate">{{ summary.peak_watt }}</span>
+            <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-normal">W</span>
           </div>
         </div>
-        <div class="mt-3 pt-2 border-t border-[#2E2E2E] text-[11px] text-[#9E9E9E]">
+        <div class="mt-2.5 sm:mt-3 pt-2 border-t border-[#2E2E2E] text-[10px] sm:text-[11px] text-[#9E9E9E] truncate">
           Peak Real Load
         </div>
       </div>
 
-      <div class="bg-[#1E1E1E] p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-3 sm:p-4 rounded-lg border border-[#2E2E2E] flex flex-col justify-between min-w-0">
         <div>
-          <span class="text-xs text-[#9E9E9E] font-medium flex items-center justify-between">
-            <span>Rata-rata Faktor Daya</span>
-            <PieChart class="w-4 h-4 text-emerald-400" />
+          <span class="text-[11px] sm:text-xs text-[#9E9E9E] font-medium flex items-center justify-between gap-1">
+            <span class="truncate">Rata-rata PF</span>
+            <PieChart class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 flex-shrink-0" />
           </span>
-          <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-emerald-400 mt-1">
+          <div class="text-xl sm:text-3xl font-extrabold tabular-nums text-emerald-400 mt-1 truncate">
             {{ Number(summary.avg_pf || 0).toFixed(1) }} %
           </div>
         </div>
-        <div class="mt-3 pt-2 border-t border-[#2E2E2E] text-[11px] text-[#9E9E9E]">
+        <div class="mt-2.5 sm:mt-3 pt-2 border-t border-[#2E2E2E] text-[10px] sm:text-[11px] text-[#9E9E9E] truncate">
           Efisiensi Pemakaian
         </div>
       </div>
@@ -321,7 +321,7 @@ onMounted(() => {
 
     <!-- Charts -->
     <section class="space-y-4 md:space-y-5">
-      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+      <div class="bg-[#1E1E1E] p-3.5 sm:p-5 rounded-lg border border-[#2E2E2E] overflow-hidden min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">

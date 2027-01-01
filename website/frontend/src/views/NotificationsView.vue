@@ -437,7 +437,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             class="px-2.5 py-1.5 rounded-md bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-xs text-[#E0E0E0] flex items-center gap-1 transition"
@@ -449,7 +449,7 @@ onUnmounted(() => {
           <button
             type="button"
             :disabled="sessionBusy"
-            class="px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1 transition disabled:opacity-50"
+            class="flex-1 sm:flex-none justify-center px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1 transition disabled:opacity-50"
             @click="startWahaSession"
           >
             <Play class="w-3.5 h-3.5" />
@@ -458,7 +458,7 @@ onUnmounted(() => {
           <button
             type="button"
             :disabled="sessionBusy"
-            class="px-2.5 py-1.5 rounded-md bg-rose-700/80 hover:bg-rose-600 text-xs font-semibold text-white flex items-center gap-1 transition disabled:opacity-50"
+            class="flex-1 sm:flex-none justify-center px-2.5 py-1.5 rounded-md bg-rose-700/80 hover:bg-rose-600 text-xs font-semibold text-white flex items-center gap-1 transition disabled:opacity-50"
             @click="logoutWahaSession"
           >
             <LogOut class="w-3.5 h-3.5" />
@@ -479,7 +479,7 @@ onUnmounted(() => {
                 <span class="text-xs text-[#9E9E9E]">{{ sessionBadge.detail }}</span>
               </div>
             </div>
-            <div class="text-right">
+            <div class="text-left sm:text-right w-full sm:w-auto">
               <div class="text-xs text-[#9E9E9E]">Nomor WhatsApp Terhubung:</div>
               <div class="text-sm font-bold text-[#E0E0E0] mt-0.5 tabular-nums">{{ connectedPhone }}</div>
             </div>
@@ -560,8 +560,8 @@ onUnmounted(() => {
       </div>
 
       <form class="p-5 space-y-5" @submit.prevent="saveAlertConfig">
-        <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-wrap items-end justify-between gap-4">
-          <div class="flex-1 min-w-[240px] space-y-1.5">
+        <div class="p-4 rounded-lg bg-[#181818] border border-[#2E2E2E] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div class="w-full sm:flex-1 sm:min-w-[240px] space-y-1.5">
             <label for="inputPhone" class="block text-xs font-semibold text-[#E0E0E0]">
               Nomor WhatsApp Penerima Alert
             </label>
@@ -580,7 +580,7 @@ onUnmounted(() => {
           <button
             type="button"
             :disabled="testing"
-            class="px-3.5 py-2 rounded-md bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-xs font-semibold text-[#E0E0E0] flex items-center gap-1.5 transition disabled:opacity-50"
+            class="w-full sm:w-auto justify-center px-3.5 py-2 rounded-md bg-[#262626] hover:bg-[#333333] border border-[#2E2E2E] text-xs font-semibold text-[#E0E0E0] flex items-center gap-1.5 transition disabled:opacity-50"
             @click="sendTestMessage"
           >
             <Loader2 v-if="testing" class="w-3.5 h-3.5 animate-spin text-emerald-400" />
