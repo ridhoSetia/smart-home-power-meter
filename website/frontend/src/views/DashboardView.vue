@@ -85,6 +85,19 @@ async function requestAI() {
   }
 }
 
+function formatAiDate(raw?: string) {
+  if (!raw) return '—'
+  const parts = raw.split(' ')
+  if (parts.length === 2) {
+    const [y, m, d] = parts[0].split('-')
+    return `${d}/${m}/${y} ${parts[1]} WIB`
+  }
+  return raw
+}
+
+function toggleRelay() {
+  handleRelay(meter.relayOn ? 'off' : 'on')
+}
 function urgencyClass(u: string) {
   if (u === 'BAHAYA') return 'text-rose-400 bg-rose-500/10 border-rose-500/30'
   if (u === 'WASPADA') return 'text-amber-400 bg-amber-500/10 border-amber-500/30'
@@ -102,168 +115,335 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <!-- ROW 1: Primary Power Readout -->
+  <div class="space-y-5">
+    <!-- BARIS 1: Daya Aktif & Daya Semu -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Daya Aktif -->
-      <div
-        class="bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden"
-      >
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-            Daya Aktif
-          </span>
-          <div class="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-            <Zap class="w-4 h-4" />
+      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+        <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">
+          Daya Aktif (Beban Kerja)
+        </span>
+        <div class="py-4 flex items-center justify-center gap-4">
+          <div
+            class="w-12 h-12 rounded-lg bg-[#3B82F6]/15 border border-[#3B82F6]/30 text-[#3B82F6] flex items-center justify-center flex-shrink-0"
+          >
+            <Zap class="w-6 h-6" />
           </div>
-        </div>
-        <div class="mt-4 flex items-baseline gap-2">
-          <span class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-zinc-100 tabular-nums">
-            {{ meter.deviceReady ? meter.power.toFixed(1) : '—' }}
-          </span>
-          <span class="font-mono text-sm font-medium text-zinc-500">W</span>
+          <div class="flex items-baseline gap-2">
+            <span class="text-4xl sm:text-5xl font-extrabold tabular-nums text-[#E0E0E0] tracking-tight">
+              {{ meter.deviceReady ? meter.power.toFixed(1) : '—' }}
+            </span>
+            <span class="text-sm font-semibold text-[#9E9E9E]">Watt</span>
+          </div>
         </div>
       </div>
 
-      <!-- Daya Semu -->
-      <div
-        class="bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden"
-      >
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-            Daya Semu
-          </span>
-          <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-            <Gauge class="w-4 h-4" />
+      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+        <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">
+          Daya Semu (Volt x Ampere)
+        </span>
+        <div class="py-4 flex items-center justify-center gap-4">
+          <div
+            class="w-12 h-12 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center flex-shrink-0"
+          >
+            <Gauge class="w-6 h-6" />
           </div>
-        </div>
-        <div class="mt-4 flex items-baseline gap-2">
-          <span class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-amber-400 tabular-nums">
-            {{ meter.deviceReady ? meter.apparentPower.toFixed(1) : '—' }}
-          </span>
-          <span class="font-mono text-sm font-medium text-zinc-500">VA</span>
+          <div class="flex items-baseline gap-2">
+            <span class="text-4xl sm:text-5xl font-extrabold tabular-nums text-amber-400 tracking-tight">
+              {{ meter.deviceReady ? meter.apparentPower.toFixed(1) : '—' }}
+            </span>
+            <span class="text-sm font-semibold text-[#9E9E9E]">VA</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ROW 2: Quota (with Kelola Saldo button) & Runway -->
+    <!-- BARIS 2: Sisa Kuota Listrik (dengan tombol Kelola Saldo) & Estimasi Waktu -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Sisa Kuota Listrik -->
       <div
-        class="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-[#111114] via-[#101c16] to-[#0d261a] p-5 flex flex-col justify-between"
+        class="rounded-lg border border-[#2E2E2E] overflow-hidden flex flex-col justify-between relative bg-gradient-to-b from-[#1E1E1E] via-[#2d3a0f] to-[#465a11] p-5 shadow-sm"
       >
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-medium uppercase tracking-wider text-emerald-200/80">
+          <span class="text-xs font-medium text-[#E0E0E0]/90 tracking-wide uppercase">
             Sisa Kuota Listrik
           </span>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/40 hover:bg-black/60 border border-emerald-400/25 hover:border-emerald-400/50 text-[11px] font-semibold text-emerald-300 transition cursor-pointer"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-black/35 hover:bg-black/55 border border-white/15 hover:border-white/30 text-[11px] font-semibold text-[#E0E0E0] transition cursor-pointer"
             @click="saldoModalOpen = true"
           >
-            <Wallet class="w-3.5 h-3.5" />
+            <Wallet class="w-3.5 h-3.5 text-emerald-300" />
             <span>Kelola Saldo</span>
           </button>
         </div>
 
-        <div class="mt-4 flex items-baseline gap-2">
-          <span class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-white tabular-nums">
-            {{ meter.deviceReady ? meter.saldoKwh.toFixed(2) : '—' }}
-          </span>
-          <span class="font-mono text-sm font-medium text-emerald-300/70">kWh</span>
-        </div>
-      </div>
-
-      <!-- Perkiraan Sisa Waktu -->
-      <div class="bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-            Estimasi Sisa Waktu
-          </span>
-          <div class="w-8 h-8 rounded-lg bg-zinc-900 border border-[#232329] text-amber-400 flex items-center justify-center">
-            <Timer class="w-4 h-4" />
+        <div class="my-3 text-center">
+          <div class="flex items-center justify-center gap-2.5">
+            <Wallet class="w-8 h-8 text-[#E0E0E0]/90" />
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-4xl sm:text-5xl font-extrabold tabular-nums text-[#E0E0E0] tracking-tight">
+                {{ meter.deviceReady ? meter.saldoKwh.toFixed(2) : '—' }}
+              </span>
+              <span class="text-sm font-bold text-[#E0E0E0]/80">/kWh</span>
+            </div>
+          </div>
+          <div class="mt-3 flex justify-center">
+            <div
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E0E0E0] text-neutral-900 text-xs font-bold shadow-md"
+            >
+              <span>Disinkronkan MicroSD</span>
+            </div>
           </div>
         </div>
-        <div class="mt-4 flex items-baseline gap-2">
-          <span class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-zinc-100 tabular-nums">
-            {{ meter.deviceReady ? meter.runwayHours.toFixed(1) : '—' }}
-          </span>
-          <span class="font-mono text-sm font-medium text-zinc-500">Jam</span>
+      </div>
+
+      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
+        <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">
+          Perkiraan Sisa Waktu Pemakaian
+        </span>
+        <div class="my-3 text-center">
+          <div class="flex items-center justify-center gap-2.5">
+            <Timer class="w-8 h-8 text-amber-400" />
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-4xl sm:text-5xl font-extrabold tabular-nums text-[#E0E0E0] tracking-tight">
+                {{ meter.deviceReady ? meter.runwayHours.toFixed(1) : '—' }}
+              </span>
+              <span class="text-sm font-semibold text-[#9E9E9E]">Jam Tersisa</span>
+            </div>
+          </div>
+          <div class="mt-3 flex justify-center">
+            <span
+              class="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold"
+            >
+              Proyeksi Pola Konsumsi 6 Jam
+            </span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ROW 3: True-RMS Metrics -->
-    <section class="grid grid-cols-3 gap-3 sm:gap-4">
-      <div class="bg-[#111114] border border-[#232329] rounded-2xl p-4">
-        <div class="flex items-center gap-1.5 text-[11px] text-zinc-400">
-          <Activity class="w-3.5 h-3.5 text-emerald-400" />
-          <span class="truncate">Tegangan</span>
-        </div>
-        <div class="mt-2.5 flex items-baseline gap-1">
-          <span class="font-mono text-xl sm:text-2xl font-bold text-emerald-400 tabular-nums">
-            {{ meter.deviceReady ? meter.voltage.toFixed(1) : '—' }}
-          </span>
-          <span class="font-mono text-[11px] text-zinc-500">V</span>
-        </div>
-      </div>
-
-      <div class="bg-[#111114] border border-[#232329] rounded-2xl p-4">
-        <div class="flex items-center gap-1.5 text-[11px] text-zinc-400">
-          <Waves class="w-3.5 h-3.5 text-purple-400" />
-          <span class="truncate">Arus</span>
-        </div>
-        <div class="mt-2.5 flex items-baseline gap-1">
-          <span class="font-mono text-xl sm:text-2xl font-bold text-purple-400 tabular-nums">
-            {{ meter.deviceReady ? meter.current.toFixed(3) : '—' }}
-          </span>
-          <span class="font-mono text-[11px] text-zinc-500">A</span>
+    <!-- BARIS 3: Parameter True-RMS -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+        <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">Tegangan Listrik (RMS)</span>
+        <div class="mt-3 flex items-center gap-2.5">
+          <Activity class="w-6 h-6 text-emerald-400" />
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-3xl sm:text-4xl font-extrabold tabular-nums text-emerald-400 tracking-tight">
+              {{ meter.deviceReady ? meter.voltage.toFixed(1) : '—' }}
+            </span>
+            <span class="text-sm font-semibold text-[#9E9E9E]">Volt</span>
+          </div>
         </div>
       </div>
 
-      <div class="bg-[#111114] border border-[#232329] rounded-2xl p-4">
-        <div class="flex items-center gap-1.5 text-[11px] text-zinc-400">
-          <Compass class="w-3.5 h-3.5 text-sky-400" />
-          <span class="truncate">Cos φ</span>
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+        <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">Kuat Arus Beban (RMS)</span>
+        <div class="mt-3 flex items-center gap-2.5">
+          <Waves class="w-6 h-6 text-purple-400" />
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-3xl sm:text-4xl font-extrabold tabular-nums text-purple-400 tracking-tight">
+              {{ meter.deviceReady ? meter.current.toFixed(3) : '—' }}
+            </span>
+            <span class="text-sm font-semibold text-[#9E9E9E]">Ampere</span>
+          </div>
         </div>
-        <div class="mt-2.5 flex items-baseline gap-1">
-          <span class="font-mono text-xl sm:text-2xl font-bold text-sky-400 tabular-nums">
-            {{ meter.deviceReady ? meter.pf.toFixed(1) : '—' }}
-          </span>
-          <span class="font-mono text-[11px] text-zinc-500">%</span>
+      </div>
+
+      <div class="bg-[#1E1E1E] p-4 sm:p-5 rounded-lg border border-[#2E2E2E]">
+        <span class="text-xs font-medium text-[#9E9E9E] tracking-wide">Faktor Daya (Cos φ)</span>
+        <div class="mt-3 flex items-center gap-2.5">
+          <Compass class="w-6 h-6 text-sky-400" />
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-3xl sm:text-4xl font-extrabold tabular-nums text-sky-400 tracking-tight">
+              {{ meter.deviceReady ? meter.pf.toFixed(1) : '—' }}
+            </span>
+            <span class="text-sm font-semibold text-[#9E9E9E]">%</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ROW 4: Live Chart & TinyML 24h Forecast -->
+    <!-- BARIS 4: Saran AI (LLM) -->
+    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden">
+      <div class="px-5 py-3 border-b border-[#2E2E2E] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <Bot class="w-4 h-4 text-[#3B82F6]" />
+          <h2 class="text-sm font-bold text-[#E0E0E0] tracking-wide">Saran AI (LLM)</h2>
+          <span
+            v-if="aiAdvice"
+            class="text-[10px] px-1.5 py-0.5 rounded border border-[#2E2E2E] text-[#9E9E9E]"
+          >
+            {{ aiAdvice.source === 'llm' ? aiModel || 'LLM' : 'berbasis aturan' }}
+          </span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs text-[#9E9E9E] hidden sm:inline tabular-nums">
+            Dibuat: <span class="text-[#E0E0E0]">{{ formatAiDate(aiAdvice?.generated_at) }}</span>
+          </span>
+          <button
+            type="button"
+            :disabled="aiLoading"
+            class="px-3 py-1.5 rounded-md bg-[#3B82F6] hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-60"
+            @click="requestAI"
+          >
+            <Loader2 v-if="aiLoading" class="w-3.5 h-3.5 animate-spin" />
+            <Sparkles v-else class="w-3.5 h-3.5" />
+            <span>{{ aiLoading ? 'Menganalisis...' : 'Minta Saran AI' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 text-xs sm:text-sm space-y-3">
+        <template v-if="aiAdvice">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="px-2 py-0.5 rounded text-[10px] font-bold border"
+              :class="urgencyClass(aiAdvice.urgensi)"
+            >
+              {{ aiAdvice.urgensi }}
+            </span>
+            <strong class="text-[#E0E0E0]">{{ aiAdvice.dss_title }}</strong>
+          </div>
+          <p class="text-[#D4D4D4] leading-relaxed">{{ aiAdvice.ringkasan_kondisi }}</p>
+          <div
+            v-if="aiAdvice.tindakan_rekomendasi?.length"
+            class="bg-[#181818] p-3 rounded-md border border-[#2E2E2E] space-y-1.5"
+          >
+            <span class="font-semibold text-[#E0E0E0] block text-xs">Rekomendasi Tindakan</span>
+            <ul class="list-disc list-inside space-y-1 text-[#D4D4D4]">
+              <li v-for="(item, idx) in aiAdvice.tindakan_rekomendasi" :key="idx">
+                {{ item }}
+              </li>
+            </ul>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-emerald-400">{{ aiAdvice.dampak_tindakan }}</span>
+            <span class="text-amber-400 font-medium">{{ aiAdvice.saran_token }}</span>
+          </div>
+          <p v-if="aiAdvice.source !== 'llm'" class="text-[11px] text-amber-400">
+            LLM tidak tersedia ({{ aiAdvice.error || 'tidak aktif' }}); menampilkan saran berbasis aturan.
+          </p>
+        </template>
+        <p v-else-if="!aiEnabled" class="text-amber-400">
+          LLM belum aktif: atur environment variable <span class="font-mono">LLM_API_KEY</span> di server.
+        </p>
+        <p v-else class="text-[#9E9E9E]">
+          Saran muncul otomatis saat status berubah dan diperbarui berkala. Tekan tombol untuk meminta saran terbaru.
+        </p>
+      </div>
+      <div class="px-5 py-2 border-t border-[#2E2E2E] text-[11px] text-[#9E9E9E]">
+        Saran AI bersifat penasihat. Proteksi beban MCB tetap berasal dari aturan deterministik di atas.
+      </div>
+    </section>
+
+    <!-- BARIS 5: Kontrol Relay -->
+    <section class="bg-[#1E1E1E] rounded-lg border border-[#2E2E2E] overflow-hidden">
+      <div class="px-4 sm:px-5 py-3 border-b border-[#2E2E2E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
+        <div class="flex items-center gap-2">
+          <Power class="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <h2 class="text-sm font-bold text-[#E0E0E0] tracking-wide">Kontrol Relay</h2>
+          <span class="text-[10px] px-1.5 py-0.5 rounded border border-[#2E2E2E] text-[#9E9E9E] flex-shrink-0">MQTT Publisher</span>
+        </div>
+        <div class="text-[10px] text-[#9E9E9E] truncate">
+          <span class="text-[#5E5E5E]">topic:</span> jairu/powermeter/relay/control
+        </div>
+      </div>
+      <div class="p-4 sm:p-5">
+        <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-4 items-center">
+          <div class="flex items-center gap-3">
+            <span
+              class="w-3.5 h-3.5 rounded-full border flex-shrink-0 transition-all duration-300"
+              :class="
+                meter.relayOn
+                  ? 'bg-emerald-400 border-emerald-500 shadow-[0_0_6px_rgba(52,211,153,0.7)]'
+                  : 'bg-rose-500 border-rose-600'
+              "
+            />
+            <div class="min-w-0">
+              <div class="text-xs text-[#9E9E9E]">Status Relay</div>
+              <div class="text-sm font-bold truncate" :class="meter.relayOn ? 'text-emerald-400' : 'text-rose-400'">
+                {{ meter.relayOn ? 'MENYALA (ON)' : 'MATI (OFF)' }}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 min-[400px]:justify-end">
+            <button
+              type="button"
+              class="relative inline-flex items-center h-8 w-16 rounded-full border-2 transition-all duration-300 cursor-pointer flex-shrink-0"
+              :class="meter.relayOn ? 'border-emerald-500/60 bg-emerald-500/20' : 'border-[#2E2E2E] bg-[#121212]'"
+              :aria-pressed="meter.relayOn"
+              aria-label="Toggle Relay"
+              @click="toggleRelay"
+            >
+              <span
+                class="inline-block w-6 h-6 rounded-full shadow transform transition-transform duration-300"
+                :class="meter.relayOn ? 'bg-emerald-400 translate-x-9' : 'bg-[#3E3E3E] translate-x-0.5'"
+              />
+            </button>
+
+            <div class="flex gap-1.5">
+              <button
+                type="button"
+                :disabled="relayBusy"
+                class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50"
+                @click="handleRelay('on')"
+              >
+                <Power class="w-3.5 h-3.5" /><span>ON</span>
+              </button>
+              <button
+                type="button"
+                :disabled="relayBusy"
+                class="px-3 py-1.5 rounded-md bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50"
+                @click="handleRelay('off')"
+              >
+                <Power class="w-3.5 h-3.5" /><span>OFF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="mt-2 h-4">
+          <span
+            v-if="relayFeedback"
+            class="text-xs italic"
+            :class="relayFeedback.isError ? 'text-rose-400' : 'text-emerald-400'"
+          >
+            {{ relayFeedback.text }}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BARIS 6: Live Chart & Proyeksi 24 Jam -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="lg:col-span-2 bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2">
-            <LineChart class="w-4 h-4 text-blue-400" />
-            <h2 class="text-sm font-semibold text-zinc-100">Aliran Beban Real-time</h2>
+      <div class="lg:col-span-2 bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
+              <LineChart class="w-4 h-4 text-[#3B82F6]" />
+              <span>Aliran Beban Real-time</span>
+            </h3>
+            <p class="text-xs text-[#9E9E9E] mt-0.5">Area chart zoom otomatis</p>
           </div>
-          <div class="flex items-center gap-4 text-[11px] text-zinc-400 font-mono">
+          <div class="flex items-center gap-3 text-xs text-[#D4D4D4]">
             <span class="inline-flex items-center gap-1.5">
-              <span class="w-3 h-0.5 bg-blue-500 rounded-full" />
-              Aktif (W)
+              <span class="w-3 h-1 bg-[#3B82F6] rounded-sm inline-block" /> Daya Aktif (W)
             </span>
             <span class="inline-flex items-center gap-1.5">
-              <span class="w-3 h-0.5 bg-amber-400 rounded-full" />
-              Semu (VA)
+              <span class="w-3 h-1 bg-amber-400 rounded-sm inline-block" /> Daya Semu (VA)
             </span>
           </div>
         </div>
         <LivePowerChart :points="meter.livePoints" :contract-va="meter.kontrakDayaVa" />
       </div>
 
-      <div class="bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col justify-between">
+      <div class="bg-[#1E1E1E] p-5 rounded-lg border border-[#2E2E2E] flex flex-col justify-between">
         <div>
-          <div class="flex items-center gap-2 mb-1">
-            <BarChart3 class="w-4 h-4 text-blue-400" />
-            <h2 class="text-sm font-semibold text-zinc-100">Proyeksi 24 Jam</h2>
-          </div>
-          <p class="text-[11px] text-zinc-500">Horizon TinyML per 6 jam (kWh)</p>
+          <h3 class="text-sm font-bold text-[#E0E0E0] flex items-center gap-2">
+            <BarChart3 class="w-4 h-4 text-[#3B82F6]" />
+            <span>Proyeksi 24 Jam</span>
+          </h3>
+          <p class="text-xs text-[#9E9E9E] mt-0.5">Bar chart multi-horizon per 6 jam</p>
         </div>
 
         <ForecastBarChart
@@ -274,126 +454,17 @@ onUnmounted(() => {
           :timestamp="meter.timestamp"
         />
 
-        <div class="pt-3 mt-3 border-t border-[#1f1f24] text-center text-xs font-mono text-zinc-400 tabular-nums">
+        <div class="mt-4 pt-3 border-t border-[#2E2E2E] text-xs text-[#9E9E9E] text-center tabular-nums">
           <template v-if="meter.forecastTotalKwh > 0">
-            Total: <span class="text-zinc-100 font-semibold">{{ meter.forecastTotalKwh.toFixed(2) }} kWh</span>
-            <span class="text-zinc-600 mx-1.5">·</span>
-            <span class="text-amber-400">Rp {{ meter.forecastEstCostRp.toLocaleString('id-ID') }}</span>
+            Total proyeksi 24 jam:
+            <strong class="text-white font-bold">{{ meter.forecastTotalKwh.toFixed(2) }} kWh</strong>
+            (est. <strong class="text-amber-400 font-bold">Rp {{ meter.forecastEstCostRp.toLocaleString('id-ID') }}</strong>)
           </template>
-          <span v-else class="text-zinc-500">Mengumpulkan buffer TinyML...</span>
+          <span v-else class="text-amber-400">Mengumpulkan buffer awal TinyML...</span>
         </div>
       </div>
     </section>
 
-    <!-- ROW 5: Relay Control & AI Advisor -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- Relay Control -->
-      <div class="bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col justify-between gap-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <Power class="w-4 h-4 text-amber-400" />
-            <h2 class="text-sm font-semibold text-zinc-100">Kontrol Relay</h2>
-          </div>
-          <span
-            class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border"
-            :class="
-              meter.relayOn
-                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
-                : 'text-rose-400 bg-rose-500/10 border-rose-500/30'
-            "
-          >
-            {{ meter.relayOn ? 'ON' : 'OFF' }}
-          </span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            :disabled="relayBusy"
-            class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
-            @click="handleRelay('on')"
-          >
-            <Power class="w-3.5 h-3.5" />
-            <span>Nyalakan</span>
-          </button>
-          <button
-            type="button"
-            :disabled="relayBusy"
-            class="py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
-            @click="handleRelay('off')"
-          >
-            <Power class="w-3.5 h-3.5" />
-            <span>Matikan</span>
-          </button>
-        </div>
-
-        <p
-          v-if="relayFeedback"
-          class="text-[11px] font-mono"
-          :class="relayFeedback.isError ? 'text-rose-400' : 'text-emerald-400'"
-        >
-          {{ relayFeedback.text }}
-        </p>
-        <p v-else class="text-[10px] font-mono text-zinc-600 truncate">
-          topic: jairu/powermeter/relay/control
-        </p>
-      </div>
-
-      <!-- Saran AI (LLM) -->
-      <div class="lg:col-span-2 bg-[#111114] border border-[#232329] rounded-2xl p-5 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <Bot class="w-4 h-4 text-blue-400" />
-            <h2 class="text-sm font-semibold text-zinc-100">Saran AI (LLM)</h2>
-            <span
-              v-if="aiAdvice"
-              class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-[#232329] text-zinc-400"
-            >
-              {{ aiAdvice.source === 'llm' ? aiModel || 'LLM' : 'rule-based' }}
-            </span>
-          </div>
-          <button
-            type="button"
-            :disabled="aiLoading"
-            class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
-            @click="requestAI"
-          >
-            <Loader2 v-if="aiLoading" class="w-3.5 h-3.5 animate-spin" />
-            <Sparkles v-else class="w-3.5 h-3.5" />
-            <span>{{ aiLoading ? 'Menganalisis...' : 'Minta Saran AI' }}</span>
-          </button>
-        </div>
-
-        <div v-if="aiAdvice" class="space-y-2.5 text-xs">
-          <div class="flex flex-wrap items-center gap-2">
-            <span
-              class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border"
-              :class="urgencyClass(aiAdvice.urgensi)"
-            >
-              {{ aiAdvice.urgensi }}
-            </span>
-            <span class="font-semibold text-zinc-200">{{ aiAdvice.dss_title }}</span>
-          </div>
-          <p class="text-zinc-400 leading-relaxed">{{ aiAdvice.ringkasan_kondisi }}</p>
-          <ul
-            v-if="aiAdvice.tindakan_rekomendasi?.length"
-            class="list-disc list-inside space-y-1 text-zinc-300 bg-[#09090b] border border-[#1f1f24] rounded-xl p-3"
-          >
-            <li v-for="(item, idx) in aiAdvice.tindakan_rekomendasi" :key="idx">
-              {{ item }}
-            </li>
-          </ul>
-        </div>
-        <p v-else-if="!aiEnabled" class="text-xs text-amber-400">
-          LLM belum aktif — atur <span class="font-mono">LLM_API_KEY</span> di server.
-        </p>
-        <p v-else class="text-xs text-zinc-500">
-          Saran akan muncul otomatis saat status berubah. Tekan <span class="text-zinc-300">Minta Saran AI</span> untuk analisis terbaru.
-        </p>
-      </div>
-    </section>
-
-    <!-- Saldo Modal -->
     <SaldoModal :open="saldoModalOpen" @close="saldoModalOpen = false" />
   </div>
 </template>

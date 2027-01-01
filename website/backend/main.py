@@ -27,7 +27,8 @@ if os.path.exists(_env_path):
         print(f"[!] Gagal membaca .env: {_e}")
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Query, HTTPException
-from fastapi.responses import HTMLResponse, StreamingResponse, Response
+from fastapi.responses import HTMLResponse, StreamingResponse, Response, FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import paho.mqtt.client as mqtt
 
@@ -497,27 +498,38 @@ app = FastAPI(title="JAIRU Smart Power Meter Dashboard", lifespan=lifespan)
 
 
 # --------------------------------------------------------------------------
-# Endpoint Routes
+# Endpoint Routes (SPA Frontend Build)
 # --------------------------------------------------------------------------
-@app.get("/", response_class=HTMLResponse)
-async def index_page(request: Request):
-    return templates.TemplateResponse(request, "index.html", {
-        "kontrak_daya_va": KONTRAK_DAYA_VA
-    })
+FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "dist")
+if os.path.isdir(os.path.join(FRONTEND_DIST, "assets")):
+    app.mount("/assets", StaticFiles(directory=os.path.join(FRONTEND_DIST, "assets")), name="assets")
 
 
-@app.get("/history", response_class=HTMLResponse)
-async def history_page(request: Request):
-    return templates.TemplateResponse(request, "history.html", {
-        "kontrak_daya_va": KONTRAK_DAYA_VA
-    })
+def _serve_spa_index():
+    index_file = os.path.join(FRONTEND_DIST, "index.html")
+    if os.path.isfile(index_file):
+        return FileResponse(index_file)
+    return {
+        "service": "JAIRU Smart Power Meter API",
+        "status": "online",
+        "docs": "/docs",
+        "websocket": "/ws",
+    }
 
 
-@app.get("/notifications", response_class=HTMLResponse)
-async def notifications_page(request: Request):
-    return templates.TemplateResponse(request, "notifications.html", {
-        "kontrak_daya_va": KONTRAK_DAYA_VA
-    })
+@app.get("/")
+async def index_page():
+    return _serve_spa_index()
+
+
+@app.get("/history")
+async def history_page():
+    return _serve_spa_index()
+
+
+@app.get("/notifications")
+async def notifications_page():
+    return _serve_spa_index()
 
 
 @app.websocket("/ws")

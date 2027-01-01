@@ -1,147 +1,146 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import VChart from 'vue-echarts'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { LineChart } from 'echarts/charts'
+import {
+  GridComponent,
+  TooltipComponent,
+  MarkLineComponent,
+} from 'echarts/components'
 import type { LivePoint } from '../stores/meter'
+
+use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, MarkLineComponent])
 
 const props = defineProps<{
   points: LivePoint[]
   contractVa: number
 }>()
 
-const W = 680
-const H = 240
-const PAD = { top: 20, right: 16, bottom: 28, left: 46 }
-const innerW = W - PAD.left - PAD.right
-const innerH = H - PAD.top - PAD.bottom
+const option = computed(() => {
+  const labels = props.points.map((p) => p.time)
+  const watts = props.points.map((p) => p.power)
+  const apparents = props.points.map((p) => p.apparent)
+  const all = [...watts, ...apparents]
+  const lo = all.length ? Math.min(...all) : 0
+  const hi = all.length ? Math.max(...all) : 100
+  const span = Math.max(hi - lo, 4)
+  const pad = span * 0.3
+  const minY = Math.max(0, Math.floor(lo - pad))
+  const maxY = Math.ceil(hi + pad)
 
-const bounds = computed(() => {
-  if (!props.points.length) {
-    return { min: 0, max: 100 }
-  }
-  const vals = props.points.flatMap((p) => [p.power, p.apparent])
-  const lo = Math.min(...vals)
-  const hi = Math.max(...vals)
-  const span = Math.max(hi - lo, 6)
-  const pad = span * 0.25
   return {
-    min: Math.max(0, Math.floor(lo - pad)),
-    max: Math.ceil(hi + pad),
+    backgroundColor: 'transparent',
+    animation: false,
+    grid: { top: 24, right: 18, bottom: 28, left: 52 },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: '#18181b',
+      borderColor: '#2E2E2E',
+      borderWidth: 1,
+      textStyle: { color: '#E0E0E0', fontFamily: 'Inter, sans-serif', fontSize: 12 },
+      axisPointer: {
+        type: 'cross',
+        lineStyle: { color: '#3B82F6', type: 'dashed', opacity: 0.6 },
+        crossStyle: { color: '#52525b' },
+        label: { backgroundColor: '#262626', color: '#E0E0E0', fontSize: 10 },
+      },
+      valueFormatter: (val: number) => (Number.isFinite(val) ? val.toFixed(1) : '0.0'),
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: labels,
+      axisLine: { lineStyle: { color: '#2E2E2E' } },
+      axisTick: { show: false },
+      axisLabel: { color: '#9E9E9E', fontSize: 10, fontFamily: 'Inter, sans-serif' },
+    },
+    yAxis: {
+      type: 'value',
+      name: 'Beban (W / VA)',
+      nameTextStyle: { color: '#9E9E9E', fontSize: 10, padding: [0, 0, 0, 12] },
+      min: minY,
+      max: maxY,
+      splitLine: { lineStyle: { color: '#2E2E2E', type: 'dashed' } },
+      axisLabel: { color: '#9E9E9E', fontSize: 10, fontFamily: 'Inter, sans-serif' },
+    },
+    series: [
+      {
+        name: 'Daya Semu (VA)',
+        type: 'line',
+        smooth: true,
+        showSymbol: false,
+        symbolSize: 6,
+        data: apparents,
+        lineStyle: { color: '#F59E0B', width: 2, type: 'dashed' },
+        itemStyle: { color: '#F59E0B' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(245, 158, 11, 0.30)' },
+              { offset: 1, color: 'rgba(245, 158, 11, 0.02)' },
+            ],
+          },
+        },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          lineStyle: { color: '#EF4444', type: 'dashed', width: 1.5 },
+          label: {
+            show: true,
+            position: 'insideEndTop',
+            formatter: `Batas ${props.contractVa} VA`,
+            backgroundColor: '#B91C1C',
+            color: '#FFFFFF',
+            padding: [2, 6],
+            borderRadius: 3,
+            fontSize: 10,
+          },
+          data: [{ yAxis: props.contractVa }],
+        },
+      },
+      {
+        name: 'Daya Aktif (W)',
+        type: 'line',
+        smooth: true,
+        showSymbol: false,
+        symbolSize: 6,
+        data: watts,
+        lineStyle: { color: '#3B82F6', width: 2.5 },
+        itemStyle: { color: '#3B82F6' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(59, 130, 246, 0.38)' },
+              { offset: 1, color: 'rgba(59, 130, 246, 0.02)' },
+            ],
+          },
+        },
+      },
+    ],
   }
-})
-
-function xAt(idx: number) {
-  if (props.points.length <= 1) return PAD.left + innerW
-  return PAD.left + (idx / (props.points.length - 1)) * innerW
-}
-
-function yAt(val: number) {
-  const { min, max } = bounds.value
-  const ratio = (val - min) / Math.max(1, max - min)
-  return PAD.top + innerH - ratio * innerH
-}
-
-const powerLine = computed(() =>
-  props.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.power).toFixed(1)}`).join(' ')
-)
-
-const powerArea = computed(() => {
-  if (!props.points.length) return ''
-  const firstX = xAt(0).toFixed(1)
-  const lastX = xAt(props.points.length - 1).toFixed(1)
-  const baseY = (PAD.top + innerH).toFixed(1)
-  return `${powerLine.value} L${lastX},${baseY} L${firstX},${baseY} Z`
-})
-
-const apparentLine = computed(() =>
-  props.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.apparent).toFixed(1)}`).join(' ')
-)
-
-const yTicks = computed(() => {
-  const { min, max } = bounds.value
-  return [0, 0.25, 0.5, 0.75, 1].map((t) => {
-    const val = min + (max - min) * t
-    return { val: Math.round(val), y: yAt(val) }
-  })
-})
-
-const xTicks = computed(() => {
-  const pts = props.points
-  if (pts.length < 2) return []
-  const indices = [0, Math.floor(pts.length / 2), pts.length - 1]
-  return [...new Set(indices)].map((i) => ({ label: pts[i].time, x: xAt(i) }))
 })
 </script>
 
 <template>
-  <div class="w-full">
-    <div v-if="!points.length" class="h-60 flex items-center justify-center text-xs font-mono text-zinc-500">
+  <div class="relative h-[22rem] sm:h-[26rem] md:h-[28rem] w-full mt-2">
+    <div
+      v-if="!points.length"
+      class="w-full h-full flex items-center justify-center text-xs text-[#9E9E9E] border border-dashed border-[#2E2E2E] rounded-md"
+    >
       Menunggu aliran telemetri real-time...
     </div>
-    <svg
-      v-else
-      :viewBox="`0 0 ${W} ${H}`"
-      class="w-full h-60 overflow-visible"
-      preserveAspectRatio="none"
-    >
-      <defs>
-        <linearGradient id="powerGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.32" />
-          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.0" />
-        </linearGradient>
-      </defs>
-
-      <!-- Grid lines -->
-      <g v-for="t in yTicks" :key="t.val">
-        <line
-          :x1="PAD.left"
-          :x2="W - PAD.right"
-          :y1="t.y"
-          :y2="t.y"
-          stroke="#1f1f24"
-          stroke-dasharray="3 3"
-        />
-        <text
-          :x="PAD.left - 8"
-          :y="t.y + 4"
-          text-anchor="end"
-          fill="#71717a"
-          font-size="10"
-          font-family="JetBrains Mono, monospace"
-        >
-          {{ t.val }}
-        </text>
-      </g>
-
-      <!-- X Labels -->
-      <text
-        v-for="t in xTicks"
-        :key="t.label + t.x"
-        :x="t.x"
-        :y="H - 6"
-        text-anchor="middle"
-        fill="#71717a"
-        font-size="10"
-        font-family="JetBrains Mono, monospace"
-      >
-        {{ t.label }}
-      </text>
-
-      <!-- Area & Lines -->
-      <path :d="powerArea" fill="url(#powerGrad)" />
-      <path
-        :d="apparentLine"
-        fill="none"
-        stroke="#f59e0b"
-        stroke-width="1.75"
-        stroke-dasharray="5 4"
-        stroke-linejoin="round"
-      />
-      <path
-        :d="powerLine"
-        fill="none"
-        stroke="#3b82f6"
-        stroke-width="2.25"
-        stroke-linejoin="round"
-      />
-    </svg>
+    <VChart v-else :option="option" autoresize class="w-full h-full" />
   </div>
 </template>
