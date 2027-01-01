@@ -14,6 +14,7 @@ export interface TelemetryPacket {
   q3: number
   q4: number
   timestamp: string
+  forecast_timestamp?: string
   kontrak_daya_va: number
   tarif_per_kwh: number
   device_ready: boolean
@@ -107,7 +108,9 @@ export const useMeterStore = defineStore('meter', () => {
       nextQ2 !== q2.value ||
       nextQ3 !== q3.value ||
       nextQ4 !== q4.value
-    if (hasForecast && (forecastChanged || !lastForecastTimestamp.value)) {
+    if (data.forecast_timestamp) {
+      lastForecastTimestamp.value = data.forecast_timestamp
+    } else if (hasForecast && (forecastChanged || !lastForecastTimestamp.value)) {
       lastForecastTimestamp.value = data.timestamp || timestamp.value
     }
 

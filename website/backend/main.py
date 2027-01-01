@@ -350,6 +350,10 @@ latest_telemetry: Dict[str, Any] = {
     "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 }
 
+# Waktu terakhir nilai prediksi TinyML (q1..q4) berubah di ESP32
+last_forecast_values: Optional[tuple] = None
+last_forecast_ts: Optional[str] = None
+
 
 # [LLM] Instans penasihat LLM. Memakai hasil evaluate_dss() sebagai konteks;
 # aturan deterministik tidak diubah.
@@ -380,6 +384,7 @@ def build_packet(record: Dict[str, Any]) -> Dict[str, Any]:
     packet["tarif_per_kwh"] = TARIF_PER_KWH
     packet["device_ready"] = data_received
     packet["relay_on"] = relay_state
+    packet["forecast_timestamp"] = last_forecast_ts or record.get("timestamp")
     try:
         ts = datetime.strptime(record["timestamp"], "%Y-%m-%d %H:%M:%S")
         packet["age_s"] = round(max(0.0, (datetime.now() - ts).total_seconds()), 1)
@@ -403,7 +408,7 @@ def on_mqtt_connect(client, userdata, flags, rc):
 
 
 def on_mqtt_message(client, userdata, msg):
-    global latest_telemetry, data_received
+    global latest_telemetry, data_received, last_forecast_values, last_forecast_ts
     try:
         raw = json.loads(msg.payload.decode("utf-8"))
         if not isinstance(raw, dict):
@@ -428,6 +433,12 @@ def on_mqtt_message(client, userdata, msg):
         # Simpan ke memori lokal (salinan bersih tanpa dss)
         latest_telemetry = dict(record)
         data_received = True
+
+        # Kunci timestamp prediksi hanya saat q1..q4 berubah
+        q_tuple = (round(record["q1"], 4), round(record["q2"], 4), round(record["q3"], 4), round(record["q4"], 4))
+        if any(v > 0 for v in q_tuple) and (q_tuple != last_forecast_values or last_forecast_ts is None):
+            last_forecast_values = q_tuple
+            last_forecast_ts = now_str
 
         # Paket siaran = telemetri + hasil DSS
         packet = build_packet(record)
