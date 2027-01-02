@@ -64,10 +64,8 @@ void updateLCD() {
     reinitLCD();
   }
 
-  unsigned long pageInterval = LCD_PAGE_INTERVAL_MS;
-  if (lcd_page == 1 || lcd_page == 2) {
-    pageInterval = 3000;
-  } else if (lcd_page >= 4) {
+  unsigned long pageInterval = 3000;
+  if (lcd_page >= 4) {
     pageInterval = 1000;
   }
 
@@ -92,7 +90,7 @@ void updateLCD() {
 
     case 2:
       snprintf(l1, sizeof(l1), "Faktor Daya:%3.2f", power_factor);
-      snprintf(l2, sizeof(l2), "Beban:%s", (i_rms_stable > 0.0f) ? "AKTIF" : "KOSONG");
+      snprintf(l2, sizeof(l2), "Suhu ESP32:%4.1f%cC", temperatureRead(), 223);
       break;
 
     case 3:
