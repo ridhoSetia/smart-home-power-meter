@@ -37,7 +37,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN mkdir -p /app/data && chown -R appuser:appuser /app && chmod -R 777 /app/data
 
 # Backend source code
-COPY --chown=appuser:appuser backend/main.py backend/recommender_engine.py backend/whatsapp_notifier.py ./
+COPY --chown=appuser:appuser backend/main.py backend/recommender_engine.py backend/whatsapp_notifier.py backend/energy_analytics.py ./
 
 # Built Vue SPA static assets
 COPY --from=frontend-builder --chown=appuser:appuser /frontend/dist ./dist
