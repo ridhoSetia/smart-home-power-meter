@@ -15,7 +15,6 @@ import {
   Clock,
   AlarmClock,
   Moon,
-  Power,
   CheckCircle2,
   Bot,
   Save,
@@ -59,8 +58,6 @@ const toggleOverload = ref(true)
 const toggleRunway12h = ref(true)
 const toggleRunway6h = ref(true)
 const toggleDawnRisk = ref(true)
-const toggleCutoff = ref(true)
-const toggleTopup = ref(true)
 const toggleDailyDigest = ref(true)
 const digestTime = ref('20:00')
 
@@ -280,8 +277,6 @@ async function loadAlertConfig() {
       toggleRunway12h.value = Boolean(c.alert_runway_12h_enabled)
       toggleRunway6h.value = Boolean(c.alert_runway_6h_enabled)
       toggleDawnRisk.value = Boolean(c.alert_dawn_risk_enabled)
-      toggleCutoff.value = Boolean(c.alert_cutoff_enabled)
-      toggleTopup.value = Boolean(c.alert_topup_enabled)
       toggleDailyDigest.value = Boolean(c.daily_digest_enabled)
       digestTime.value = c.daily_digest_time || '20:00'
     }
@@ -303,8 +298,8 @@ async function saveAlertConfig() {
         alert_runway_12h_enabled: toggleRunway12h.value,
         alert_runway_6h_enabled: toggleRunway6h.value,
         alert_dawn_risk_enabled: toggleDawnRisk.value,
-        alert_cutoff_enabled: toggleCutoff.value,
-        alert_topup_enabled: toggleTopup.value,
+        alert_cutoff_enabled: false,
+        alert_topup_enabled: false,
         daily_digest_enabled: toggleDailyDigest.value,
         daily_digest_time: digestTime.value || '20:00',
       }),
@@ -680,7 +675,7 @@ onUnmounted(() => {
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
                 <AlertTriangle class="w-4 h-4 text-rose-400" />
-                <span class="text-xs font-bold text-[#E0E0E0]">Beban Kritis (&ge; 85% Kapasitas)</span>
+                <span class="text-xs font-bold text-[#E0E0E0]">Beban Kritis (&gt; 90% Kapasitas)</span>
               </div>
               <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
                 <input v-model="toggleOverload" type="checkbox" class="sr-only peer" />
@@ -688,7 +683,7 @@ onUnmounted(() => {
               </label>
             </div>
             <p class="text-[11px] text-[#9E9E9E] leading-relaxed">
-              Kirim alert saat daya semu mencapai 85% batas kontrak dengan hysteresis lock (reset di bawah 70%).
+              Kirim alert saat daya semu melebihi 90% batas kontrak dengan hysteresis lock (reset di bawah 70%).
             </p>
             <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
               <span class="text-[11px] text-[#9E9E9E]">Batas Kontrak:</span>
@@ -796,63 +791,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Alert 5: Cutoff -->
-          <div class="p-5 flex flex-col gap-3 md:border-b md:border-r border-[#2E2E2E]">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <Power class="w-4 h-4 text-rose-400" />
-                <span class="text-xs font-bold text-[#E0E0E0]">Saldo Habis &amp; Relay Cut-Off</span>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                <input v-model="toggleCutoff" type="checkbox" class="sr-only peer" />
-                <div class="w-11 h-6 bg-[#2E2E2E] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#3B82F6]" />
-              </label>
-            </div>
-            <p class="text-[11px] text-[#9E9E9E] leading-relaxed">
-              Kirim alert instan saat saldo mencapai 0.00 kWh dan relay utama otomatis memutus beban.
-            </p>
-            <div class="mt-auto flex items-center justify-between pt-1">
-              <span class="text-[10px] text-[#6B7280]">Uji kirim via WhatsApp</span>
-              <button
-                type="button"
-                :disabled="simulatingCategory === 'CUTOFF'"
-                class="inline-flex items-center gap-1 rounded border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-rose-400 hover:bg-rose-500/20 disabled:opacity-60"
-                @click="simulateAlert('CUTOFF')"
-              >
-                <Send class="w-3 h-3" /> Simulasikan
-              </button>
-            </div>
-          </div>
-
-          <!-- Alert 6: Top-Up -->
-          <div class="p-5 flex flex-col gap-3 md:border-b border-[#2E2E2E]">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <CheckCircle2 class="w-4 h-4 text-emerald-400" />
-                <span class="text-xs font-bold text-[#E0E0E0]">Konfirmasi Top-Up Token</span>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                <input v-model="toggleTopup" type="checkbox" class="sr-only peer" />
-                <div class="w-11 h-6 bg-[#2E2E2E] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
-              </label>
-            </div>
-            <p class="text-[11px] text-[#9E9E9E] leading-relaxed">
-              Deteksi otomatis ketika saldo token bertambah (&ge; 0.5 kWh) dan mereset semua status kunci alert.
-            </p>
-            <div class="mt-auto flex items-center justify-between pt-1">
-              <span class="text-[10px] text-[#6B7280]">Uji kirim via WhatsApp</span>
-              <button
-                type="button"
-                :disabled="simulatingCategory === 'TOPUP'"
-                class="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-60"
-                @click="simulateAlert('TOPUP')"
-              >
-                <Send class="w-3 h-3" /> Simulasikan
-              </button>
-            </div>
-          </div>
-
-          <!-- Alert 7: Daily Digest -->
+          <!-- Alert 5: Daily Digest -->
           <div class="md:col-span-2 p-5 flex flex-col gap-3">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-2">
@@ -916,12 +855,10 @@ onUnmounted(() => {
             @change="loadNotificationLogs"
           >
             <option value="">Semua Kategori</option>
-            <option value="OVERLOAD">Beban Kritis (&ge; 85%)</option>
+            <option value="OVERLOAD">Beban Kritis (&gt; 90%)</option>
             <option value="RUNWAY_12H">Runway &lt; 12 Jam</option>
             <option value="RUNWAY_6H">Runway &lt; 6 Jam</option>
             <option value="DAWN_RISK">Risiko Padam Fajar</option>
-            <option value="CUTOFF">Saldo Habis / Cut-Off</option>
-            <option value="TOPUP">Top-Up Token</option>
             <option value="DAILY_DIGEST">Laporan Harian AI</option>
             <option value="TEST">Uji Coba (Test)</option>
           </select>

@@ -5,8 +5,8 @@ Sistem Smart Power Meter JAIRU.
 Mencakup:
 1. WAHAClient: REST API wrapper ke container WAHA (manajemen sesi, QR code, kirim teks).
 2. WhatsAppAlertEngine: Evaluasi stream MQTT real-time, state-machine anti-spam
-   dengan hysteresis (85% alert, 70% reset), milestone runway (12h, 6h),
-   deteksi saldo habis / relay cut-off, konfirmasi top-up token.
+   dengan hysteresis (>90% alert, <70% reset), milestone runway (12h, 6h),
+   dan risiko padam dini hari.
 3. DailyDigestScheduler: Agregasi 24 jam dan pembuatan narasi cerdas via LLM.
 """
 
@@ -18,6 +18,8 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, Tuple, List
+
+from energy_analytics import compute_energy_analytics, format_analytics_for_prompt
 
 # Konfigurasi WAHA
 WAHA_BASE_URL = os.getenv("WAHA_BASE_URL", "http://localhost:3000").rstrip("/")
@@ -44,8 +46,8 @@ def clean_phone_number(phone: str) -> str:
 SIMULATION_MESSAGES = {
     "OVERLOAD": (
         "⚠️ *SIMULASI: BEBAN LISTRIK KRITIS*\n\n"
-        "Daya saat ini: *1.150 VA* (88.5% dari batas 1.300 VA)\n"
-        "Daya Aktif: *1.020 Watt*\n\n"
+        "Daya saat ini: *1.210 VA* (93.1% dari batas 1.300 VA)\n"
+        "Daya Aktif: *1.080 Watt*\n\n"
         "Segera kurangi beban sekunder (AC, pompa air, setrika) untuk mencegah MCB trip!"
     ),
     "RUNWAY_12H": (
@@ -67,19 +69,6 @@ SIMULATION_MESSAGES = {
         "Daya aktif saat ini: *210 Watt*.\n\n"
         "💡 *Saran Tindakan:*\n"
         "Batasi total pemakaian beban di bawah *100 Watt* agar listrik bertahan hingga pagi!"
-    ),
-    "CUTOFF": (
-        "⛔ *SIMULASI: LISTRIK PADAM - SALDO TOKEN HABIS*\n\n"
-        "Saldo token listrik Anda telah *0.00 kWh*.\n"
-        "Relay utama JAIRU telah memutus beban listrik untuk pengamanan.\n\n"
-        "Silakan isi token via keypad fisik ESP32 untuk menyalakan kembali daya listrik."
-    ),
-    "TOPUP": (
-        "✅ *SIMULASI: TOP-UP TOKEN BERHASIL DITERIMA*\n\n"
-        "Penambahan Kuota: *+6.93 kWh*\n"
-        "Total Saldo Aktif: *8.25 kWh*\n"
-        "Estimasi Runway Baru: *32.4 Jam*\n\n"
-        "Terima kasih, sistem kembali memantau pemakaian listrik rumah Anda."
     ),
 }
 
@@ -445,8 +434,8 @@ class WhatsAppAlertEngine:
             if category == "OVERLOAD":
                 sample = conn.execute(
                     f"SELECT {base_cols} FROM telemetry_history "
-                    "WHERE apparent_power >= ? ORDER BY id DESC LIMIT 1",
-                    (0.85 * threshold_va,)
+                    "WHERE apparent_power > ? ORDER BY id DESC LIMIT 1",
+                    (0.90 * threshold_va,)
                 ).fetchone()
             elif category == "RUNWAY_12H":
                 sample = conn.execute(
@@ -468,22 +457,6 @@ class WhatsAppAlertEngine:
                     "OR CAST(strftime('%H', timestamp) AS INTEGER) <= 5) "
                     "ORDER BY id DESC LIMIT 1"
                 ).fetchone()
-            elif category == "CUTOFF":
-                sample = conn.execute(
-                    f"SELECT {base_cols} FROM telemetry_history "
-                    "WHERE saldo_kwh <= 0.0001 ORDER BY id DESC LIMIT 1"
-                ).fetchone()
-            elif category == "TOPUP":
-                sample = conn.execute("""
-                    SELECT * FROM (
-                        SELECT id, timestamp, saldo_kwh, runway_hours,
-                               saldo_kwh - LAG(saldo_kwh) OVER (ORDER BY id) AS delta
-                        FROM telemetry_history
-                    )
-                    WHERE delta >= 0.5
-                    ORDER BY id DESC
-                    LIMIT 1
-                """).fetchone()
 
             return {
                 "latest": dict(latest),
@@ -524,7 +497,7 @@ class WhatsAppAlertEngine:
                 f"📅 {data_label}: *{ts}*\n\n"
                 f"Daya saat ini: *{s_va:.0f} VA* ({load_pct:.1f}% dari batas {threshold_va:.0f} VA)\n"
                 f"Daya Aktif: *{p_watt:.0f} Watt*\n"
-                f"Ambang peringatan: *{0.85 * threshold_va:.0f} VA* (85% kapasitas)\n\n"
+                f"Ambang peringatan: *{0.90 * threshold_va:.0f} VA* (> 90% kapasitas)\n\n"
                 "Segera kurangi beban sekunder (AC, pompa air, setrika) untuk mencegah MCB trip!"
                 f"{fallback_note}"
             )
@@ -578,41 +551,6 @@ class WhatsAppAlertEngine:
                 f"{fallback_note}"
             )
 
-        if category == "CUTOFF":
-            if sample:
-                status_line = (
-                    f"Saldo token listrik Anda telah *{saldo:.2f} kWh*.\n"
-                    "Relay utama JAIRU telah memutus beban listrik untuk pengamanan.\n\n"
-                )
-            else:
-                status_line = (
-                    f"Saldo token saat ini: *{saldo:.2f} kWh*.\n"
-                    "Relay utama JAIRU akan memutus beban listrik saat saldo mencapai 0.00 kWh.\n\n"
-                )
-            return (
-                "🧪 *SIMULASI: LISTRIK PADAM - SALDO TOKEN HABIS*\n"
-                f"📅 {data_label}: *{ts}*\n\n"
-                f"{status_line}"
-                "Silakan isi token via keypad fisik ESP32 untuk menyalakan kembali daya listrik."
-            )
-
-        if category == "TOPUP":
-            if sample:
-                delta = float(sample.get("delta") or 0.0)
-                note = ""
-            else:
-                delta = 0.0
-                note = "\n\nCatatan: belum ada event top-up pada data telemetri; nilai saldo & runway di atas adalah data terakhir."
-            return (
-                "🧪 *SIMULASI: TOP-UP TOKEN BERHASIL DITERIMA*\n"
-                f"📅 {data_label}: *{ts}*\n\n"
-                f"Penambahan Kuota: *+{delta:.2f} kWh*\n"
-                f"Total Saldo Aktif: *{saldo:.2f} kWh*\n"
-                f"Estimasi Runway Baru: *{runway:.1f} Jam*\n\n"
-                "Terima kasih, sistem kembali memantau pemakaian listrik rumah Anda."
-                f"{note}"
-            )
-
         return SIMULATION_MESSAGES.get(category)
 
     # ----------------------------------------------------------------------
@@ -638,12 +576,12 @@ class WhatsAppAlertEngine:
 
             state_changed = False
 
-            # 1. Evaluasi Beban Kritis (>= 85%) dengan Hysteresis (Reset < 70%)
+            # 1. Evaluasi Beban Kritis (> 90%) dengan Hysteresis (Reset < 70%)
             if config.get("alert_overload_enabled"):
-                high_threshold = 0.85 * threshold_va
+                high_threshold = 0.90 * threshold_va
                 recovery_threshold = 0.70 * threshold_va
 
-                if s_va >= high_threshold:
+                if s_va > high_threshold:
                     self._overload_consecutive_count += 1
                     # Cegah tarikan sesaat: butuh minimal 2 sampel berturut-turut (>= 4 detik)
                     if self._overload_consecutive_count >= 2 and not self._is_overload_locked:
@@ -663,7 +601,7 @@ class WhatsAppAlertEngine:
                         self._is_overload_locked = False
                         state_changed = True
                 else:
-                    # Di antara 70% dan 85%: pertahankan status terkunci (suppress / hysteresis zone)
+                    # Di antara 70% dan 90%: pertahankan status terkunci (suppress / hysteresis zone)
                     pass
 
             # 2. Evaluasi Prediksi Runway Menipis (< 12 Jam & < 6 Jam)
@@ -725,42 +663,13 @@ class WhatsAppAlertEngine:
                         self._runway_extender_locked = False
                         state_changed = True
 
-            # 3. Deteksi Saldo Habis & Relay Cut-Off
-            if config.get("alert_cutoff_enabled"):
-                if saldo <= 0.0001 and (relay_state is False):
-                    if not self._is_cutoff_locked:
-                        msg = (
-                            "⛔ *LISTRIK PADAM: SALDO TOKEN HABIS*\n\n"
-                            "Saldo token listrik Anda telah *0.00 kWh*.\n"
-                            "Relay utama JAIRU telah memutus beban listrik untuk pengamanan.\n\n"
-                            "Silakan isi token via keypad fisik ESP32 untuk menyalakan kembali daya listrik."
-                        )
-                        asyncio.create_task(self._send_and_log("CUTOFF", recipient, msg))
-                        self._is_cutoff_locked = True
-                        state_changed = True
-                elif saldo > 0.05 and self._is_cutoff_locked:
-                    self._is_cutoff_locked = False
-                    state_changed = True
-
-            # 4. Deteksi Konfirmasi Top-Up Token Berhasil
-            if config.get("alert_topup_enabled"):
-                if self._last_known_saldo > 0.0:
-                    delta_saldo = saldo - self._last_known_saldo
-                    if delta_saldo >= 0.5:  # Peningkatan saldo minimal 0.5 kWh
-                        msg = (
-                            "✅ *TOP-UP TOKEN BERHASIL DITERIMA*\n\n"
-                            f"Penambahan Kuota: *+{delta_saldo:.2f} kWh*\n"
-                            f"Total Saldo Aktif: *{saldo:.2f} kWh*\n"
-                            f"Estimasi Runway Baru: *{runway:.1f} Jam*\n\n"
-                            "Terima kasih, sistem kembali memantau pemakaian listrik rumah Anda."
-                        )
-                        asyncio.create_task(self._send_and_log("TOPUP", recipient, msg))
-                        # Reset seluruh milestone lock setelah top-up
-                        self._runway_12h_locked = False
-                        self._runway_6h_locked = False
-                        self._runway_extender_locked = False
-                        self._is_cutoff_locked = False
-                        state_changed = True
+            # Reset milestone lock diam-diam saat saldo bertambah (tanpa mengirim alert WA top-up/cut-off)
+            if self._last_known_saldo > 0.0 and (saldo - self._last_known_saldo) >= 0.5:
+                self._runway_12h_locked = False
+                self._runway_6h_locked = False
+                self._runway_extender_locked = False
+                self._is_cutoff_locked = False
+                state_changed = True
 
             # Perbarui status memori terakhir
             self._last_known_saldo = saldo
@@ -773,7 +682,7 @@ class WhatsAppAlertEngine:
     # 3. Daily Digest Scheduler & LLM Generation
     # ----------------------------------------------------------------------
     async def run_daily_digest(self, force: bool = False) -> Dict[str, Any]:
-        """Jalankan pembuatan ringkasan harian dan kirimkan via WhatsApp."""
+        """Jalankan pembuatan ringkasan harian berbasis analitik historis dan kirimkan via WhatsApp."""
         config = await asyncio.to_thread(self.get_config)
         recipient = config.get("recipient_phone")
         if not recipient:
@@ -783,27 +692,67 @@ class WhatsAppAlertEngine:
         if not force and self._last_digest_date == today_str:
             return {"status": "skipped", "message": "Laporan harian hari ini sudah terkirim"}
 
-        # 1. Agregasi data 24 jam terakhir dari database
-        agg = await asyncio.to_thread(self._aggregate_24h_data)
+        threshold_va = float(config.get("overload_threshold_va") or 1300.0)
 
-        # 2. Buat narasi ringkasan cerdas via LLM
+        # 1. Analitik historis 24 jam + perbandingan kemarin & rata-rata 7 hari
+        agg = await asyncio.to_thread(
+            compute_energy_analytics,
+            self.db_path_resolver,
+            threshold_va,
+            self.tarif_per_kwh,
+        )
+
+        # 2. Buat sorotan cerdas via LLM
         narrative = await self._generate_llm_narrative(agg)
 
-        # 3. Format pesan WhatsApp
+        # 3. Format pesan WhatsApp yang padat & informatif
         q = agg.get("tinyml_q", [0, 0, 0, 0])
+        q_total = sum(q)
+        q_cost = int(round(q_total * self.tarif_per_kwh))
+
+        vs_y_line = "• vs Kemarin: _baseline belum cukup data_"
+        if agg.get("vs_yesterday"):
+            vy = agg["vs_yesterday"]
+            arrow = "📈" if vy["trend"] == "naik" else ("📉" if vy["trend"] == "turun" else "➖")
+            vs_y_line = f"• vs Kemarin: *{vy['diff_kwh']:+.2f} kWh ({vy['diff_pct']:+.1f}%)* {arrow}"
+
+        vs_7_line = ""
+        if agg.get("vs_avg_7d"):
+            v7 = agg["vs_avg_7d"]
+            vs_7_line = f"\n• vs Rata-rata 7 hari: *{v7['baseline_kwh']:.2f} kWh ({v7['diff_pct']:+.1f}%)*"
+
+        mcb_line = "• Hampir trip MCB (>90%): *0 kali (aman)*"
+        if agg.get("overload_count", 0) > 0:
+            times = ", ".join(agg.get("overload_times", []))
+            mcb_line = f"• Hampir trip MCB (>90%): *{agg['overload_count']} kali* ({times})"
+
+        pattern_lines = ""
+        if agg.get("peak_block") and agg.get("lowest_block"):
+            pb, lb = agg["peak_block"], agg["lowest_block"]
+            pattern_lines += (
+                f"• Blok terboros: *{pb['label']}* ({pb['pct']:.0f}% · {pb['kwh']:.2f} kWh)\n"
+                f"• Blok terhemat: *{lb['label']}* ({lb['pct']:.0f}% · {lb['kwh']:.2f} kWh)\n"
+            )
+        if agg.get("peak_hour"):
+            pattern_lines += f"• Jam puncak: *{agg['peak_hour']['label']}* (~{agg['peak_hour']['avg_watt']:.0f} W)\n"
+
         msg = (
-            "📊 *LAPORAN ENERGI HARIAN JAIRU*\n"
+            "📊 *RINGKASAN ENERGI HARIAN JAIRU*\n"
             f"📅 Tanggal: *{today_str}*\n\n"
-            f"• Total Konsumsi: *{agg['total_kwh']:.2f} kWh* (~Rp {agg['estimated_cost_rp']:,})\n"
-            f"• Daya Puncak: *{agg['peak_watt']:.0f} W* ({agg['peak_va']:.0f} VA)\n"
-            f"• Rata-rata Power Factor: *{agg['avg_pf']:.1f}%*\n"
-            f"• Sisa Saldo: *{agg['end_saldo_kwh']:.2f} kWh*\n\n"
-            "🔮 *Proyeksi TinyML 24 Jam:*\n"
-            f"• Dini Hari (00-06): {q[0]:.2f} kWh\n"
-            f"• Pagi-Siang (06-12): {q[1]:.2f} kWh\n"
-            f"• Siang-Sore (12-18): {q[2]:.2f} kWh\n"
-            f"• Malam (18-24): {q[3]:.2f} kWh\n\n"
-            "💡 *Analisis Efisiensi & Rekomendasi:*\n"
+            "⚡ *Konsumsi & Biaya*\n"
+            f"• 24 jam terakhir: *{agg['total_kwh']:.2f} kWh* (~Rp {agg['estimated_cost_rp']:,})\n"
+            f"{vs_y_line}{vs_7_line}\n"
+            f"• Beban puncak: *{agg['peak_watt']:.0f} W* ({agg['peak_va']:.0f} VA) pukul *{agg['peak_time']}*\n"
+            f"• Beban dasar (standby): *{agg['baseload_watt']:.0f} W* (~{agg['baseload_daily_kwh']:.2f} kWh/hari)\n"
+            f"{mcb_line}\n\n"
+            "🕒 *Pola Pemakaian*\n"
+            f"{pattern_lines}"
+            f"• Faktor daya rata-rata: *{agg['avg_pf']:.1f}%*\n\n"
+            "🔋 *Saldo & Proyeksi*\n"
+            f"• Sisa saldo: *{agg['end_saldo_kwh']:.2f} kWh*\n"
+            f"• Perkiraan cukup sampai: *{agg['depletion_eta_text']}* (±{agg['runway_hours']:.1f} jam)\n"
+            f"• Prediksi 24 jam ke depan: *{q_total:.2f} kWh* (~Rp {q_cost:,})\n\n"
+            "💡 *Sorotan AI:*\n"
             f"{narrative}"
         )
 
@@ -818,95 +767,23 @@ class WhatsAppAlertEngine:
             return {"status": "success", "message": "Laporan harian berhasil dikirim"}
         return {"status": "failed", "message": "Gagal mengirim via WAHA"}
 
-    def _aggregate_24h_data(self) -> Dict[str, Any]:
-        conn = self._get_db()
-        try:
-            now = datetime.now()
-            start = (now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
-            end = now.strftime("%Y-%m-%d %H:%M:%S")
-
-            rows = conn.execute("""
-                SELECT timestamp, voltage, current, power, apparent_power, pf, saldo_kwh,
-                       runway_hours, q1, q2, q3, q4
-                FROM telemetry_history
-                WHERE timestamp BETWEEN ? AND ?
-                ORDER BY timestamp ASC
-            """, (start, end)).fetchall()
-
-            data = [dict(r) for r in rows]
-            if not data:
-                return {
-                    "total_kwh": 0.0,
-                    "estimated_cost_rp": 0,
-                    "peak_watt": 0.0,
-                    "peak_va": 0.0,
-                    "avg_pf": 100.0,
-                    "end_saldo_kwh": 0.0,
-                    "tinyml_q": [0.0, 0.0, 0.0, 0.0]
-                }
-
-            # Integrasi trapesium kWh
-            total_ws = 0.0
-            prev_t, prev_p = None, 0.0
-            for r in data:
-                try:
-                    t = datetime.strptime(r["timestamp"], "%Y-%m-%d %H:%M:%S")
-                except Exception:
-                    continue
-                p = float(r["power"] or 0.0)
-                if prev_t is not None:
-                    dt = (t - prev_t).total_seconds()
-                    if 0 < dt <= 300:
-                        total_ws += (prev_p + p) / 2.0 * dt
-                prev_t, prev_p = t, p
-
-            total_kwh = round(total_ws / 3_600_000.0, 3)
-            peak_watt = max((float(d["power"] or 0.0) for d in data), default=0.0)
-            peak_va = max((float(d["apparent_power"] or 0.0) for d in data), default=0.0)
-
-            pf_vals = [float(d["pf"]) for d in data if (float(d["apparent_power"] or 0.0) > 0.5 and d["pf"] is not None)]
-            avg_pf = round(sum(pf_vals) / len(pf_vals), 1) if pf_vals else 0.0
-
-            last_row = data[-1]
-            end_saldo = float(last_row.get("saldo_kwh") or 0.0)
-            q_vals = [
-                float(last_row.get("q1") or 0.0),
-                float(last_row.get("q2") or 0.0),
-                float(last_row.get("q3") or 0.0),
-                float(last_row.get("q4") or 0.0),
-            ]
-
-            return {
-                "total_kwh": total_kwh,
-                "estimated_cost_rp": int(round(total_kwh * self.tarif_per_kwh)),
-                "peak_watt": round(peak_watt, 1),
-                "peak_va": round(peak_va, 1),
-                "avg_pf": avg_pf,
-                "end_saldo_kwh": round(end_saldo, 2),
-                "tinyml_q": q_vals
-            }
-        finally:
-            conn.close()
-
     async def _generate_llm_narrative(self, agg: Dict[str, Any]) -> str:
-        """Kirim prompt ke LLM untuk menghasilkan narasi ringkas dalam Bahasa Indonesia."""
+        """Kirim analitik historis ke LLM untuk menghasilkan sorotan padat & actionable."""
         if not LLM_API_KEY:
             return self._fallback_narrative(agg)
 
-        prompt = f"""Anda adalah asisten cerdas pemantau energi listrik rumah tangga JAIRU.
-Tuliskan analisis singkat (maksimal 3-4 kalimat padat) untuk pesan WhatsApp harian pengguna:
-Data Konsumsi 24 Jam Terakhir:
-- Total Pemakaian: {agg['total_kwh']:.2f} kWh (Estimasi Biaya: Rp {agg['estimated_cost_rp']:,})
-- Beban Puncak: {agg['peak_watt']:.0f} W (Daya Semu: {agg['peak_va']:.0f} VA)
-- Rata-rata Power Factor: {agg['avg_pf']:.1f}%
-- Sisa Saldo Token: {agg['end_saldo_kwh']:.2f} kWh
-- Proyeksi Kuadran TinyML: Q1={agg['tinyml_q'][0]:.2f} kWh, Q2={agg['tinyml_q'][1]:.2f} kWh, Q3={agg['tinyml_q'][2]:.2f} kWh, Q4={agg['tinyml_q'][3]:.2f} kWh.
+        analytics_text = format_analytics_for_prompt(agg, self.tarif_per_kwh)
+        prompt = f"""Anda adalah analis energi listrik rumah tangga JAIRU di Indonesia.
+Tuliskan sorotan harian singkat (maksimal 3 kalimat padat) untuk pesan WhatsApp pengguna berdasarkan data historis nyata berikut:
 
-Ketentuan:
-1. Berikan evaluasi apakah konsumsi stabil atau tinggi.
-2. Jika Power Factor di bawah 80%, ingatkan potensi kerugian daya.
-3. Berikan saran praktis alat mana yang perlu dijadwalkan ulang (load shifting) mengacu pada jam proyeksi TinyML tertinggi.
-4. Gunakan bahasa Indonesia santun, lugas, tanpa tanda bintang tebal berlebihan."""
+{analytics_text}
+
+Ketentuan WAJIB:
+1. Bandingkan secara spesifik dengan kemarin atau rata-rata (bila datanya tersedia), dan sebut jam paling boros atau beban dasar standby.
+2. Berikan 1 saran praktis spesifik (mis. memindahkan alat berat dari jam terboros ke jam terhemat) beserta perkiraan dampaknya dalam Rupiah/hari.
+3. Dilarang menulis kalimat klise tanpa angka seperti "gunakan alat secara bergantian" atau "pantau saldo secara berkala".
+4. Jika menyarankan isi ulang token, sebut melalui dasbor web JAIRU (jangan menyebut keypad fisik).
+5. Bahasa Indonesia santun, lugas, tanpa tanda bintang tebal berlebihan."""
 
         try:
             return await asyncio.to_thread(self._call_llm_text, prompt)
@@ -941,19 +818,29 @@ Ketentuan:
         return "".join(p.get("text", "") for p in parts).strip()
 
     def _fallback_narrative(self, agg: Dict[str, Any]) -> str:
-        """Template teks deterministik jika pemanggilan LLM gagal / tidak ada API key."""
-        kwh = agg.get("total_kwh", 0.0)
-        saldo = agg.get("end_saldo_kwh", 0.0)
-        pf = agg.get("avg_pf", 100.0)
-
-        saran = "Pemakaian listrik harian terpantau dalam kondisi wajar. "
-        if pf < 80.0:
-            saran += "Faktor daya rata-rata tergolong rendah, periksa peralatan induktif seperti pompa atau kompresor. "
-        if saldo < 5.0:
-            saran += "Saldo token mulai menipis, pertimbangkan pengisian ulang dalam waktu dekat."
+        """Template teks berbasis analitik deterministik jika LLM tidak tersedia."""
+        parts = []
+        if agg.get("vs_yesterday"):
+            vy = agg["vs_yesterday"]
+            parts.append(
+                f"Konsumsi 24 jam terakhir {vy['trend']} {abs(vy['diff_pct']):.1f}% dibanding kemarin "
+                f"({vy['diff_kwh']:+.2f} kWh)."
+            )
         else:
-            saran += "Gunakan beban berat seperti setrika atau mesin cuci secara bergantian untuk menghemat daya."
-        return saran
+            parts.append(
+                f"Total pemakaian 24 jam terakhir {agg.get('total_kwh', 0.0):.2f} kWh "
+                f"dengan beban dasar sekitar {agg.get('baseload_watt', 0.0):.0f} W."
+            )
+        if agg.get("peak_hour") and agg.get("lowest_hour"):
+            parts.append(
+                f"Coba pindahkan beban berat dari jam terboros ({agg['peak_hour']['label']}) "
+                f"ke jam lebih hemat ({agg['lowest_hour']['label']})."
+            )
+        if agg.get("avg_pf", 100.0) and agg["avg_pf"] < 80.0:
+            parts.append(f"Faktor daya rendah ({agg['avg_pf']:.1f}%), periksa beban induktif seperti pompa/kompresor.")
+        if agg.get("end_saldo_kwh", 0.0) < 5.0:
+            parts.append("Saldo mulai menipis, siapkan isi ulang melalui dasbor web JAIRU.")
+        return " ".join(parts)
 
     def _save_daily_digest_record(self, report_date: str, agg: Dict[str, Any], narrative: str, status: str):
         conn = self._get_db()

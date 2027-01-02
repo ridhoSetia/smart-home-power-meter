@@ -24,6 +24,7 @@ interface AIAdvice {
   urgensi: string
   dss_title: string
   ringkasan_kondisi: string
+  temuan_utama?: string
   tindakan_rekomendasi: string[]
   dampak_tindakan: string
   saran_token: string
@@ -304,6 +305,12 @@ onUnmounted(() => {
             </span>
             <strong class="text-[#E0E0E0]">{{ aiAdvice.dss_title }}</strong>
           </div>
+          <p
+            v-if="aiAdvice.temuan_utama"
+            class="text-xs text-sky-300 bg-sky-500/10 border border-sky-500/20 rounded-md px-3 py-2"
+          >
+            <strong class="font-semibold">Temuan Utama:</strong> {{ aiAdvice.temuan_utama }}
+          </p>
           <p class="text-[#D4D4D4] leading-relaxed">{{ aiAdvice.ringkasan_kondisi }}</p>
           <div
             v-if="aiAdvice.tindakan_rekomendasi?.length"
@@ -328,7 +335,7 @@ onUnmounted(() => {
           LLM belum aktif: atur environment variable <span class="font-mono">LLM_API_KEY</span> di server.
         </p>
         <p v-else class="text-[#9E9E9E]">
-          Saran muncul otomatis saat status berubah dan diperbarui berkala. Tekan tombol untuk meminta saran terbaru.
+          Saran berbasis pola konsumsi database dibuat otomatis pukul 08:00, 14:00, dan 20:00 (02:00 dilewati) atau saat status darurat. Tekan tombol untuk meminta saran terbaru.
         </p>
       </div>
       <div class="px-5 py-2 border-t border-[#2E2E2E] text-[11px] text-[#9E9E9E]">

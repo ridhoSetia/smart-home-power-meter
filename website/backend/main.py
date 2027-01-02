@@ -355,9 +355,8 @@ last_forecast_values: Optional[tuple] = None
 last_forecast_ts: Optional[str] = None
 
 
-# [LLM] Instans penasihat LLM. Memakai hasil evaluate_dss() sebagai konteks;
-# aturan deterministik tidak diubah.
-advisor = LLMAdvisor(KONTRAK_DAYA_VA, TARIF_PER_KWH)
+# [LLM] Instans penasihat LLM berbasis analitik SQLite (jadwal otomatis: 08:00, 14:00, 20:00).
+advisor = LLMAdvisor(KONTRAK_DAYA_VA, TARIF_PER_KWH, db_path_resolver=resolve_db_path, max_gap_s=MAX_GAP_SECONDS)
 
 # [WhatsApp] Instans engine alert WhatsApp WAHA
 whatsapp_notifier = WhatsAppAlertEngine(resolve_db_path, TARIF_PER_KWH)
@@ -490,6 +489,13 @@ async def lifespan(app: FastAPI):
     main_loop = asyncio.get_running_loop()
     await whatsapp_notifier.init_state()
     scheduler_task = asyncio.create_task(whatsapp_notifier.scheduler_loop())
+    advisor_task = asyncio.create_task(
+        advisor.scheduler_loop(
+            get_latest_telemetry=lambda: dict(latest_telemetry),
+            get_dss=evaluate_dss,
+            is_device_ready=lambda: data_received,
+        )
+    )
     try:
         if MQTT_USER:
             mqtt_client.username_pw_set(MQTT_USER, MQTT_PASS)
@@ -501,6 +507,7 @@ async def lifespan(app: FastAPI):
         print(f"[!] Peringatan: Tidak dapat memulai koneksi MQTT: {e}")
     yield
     scheduler_task.cancel()
+    advisor_task.cancel()
     mqtt_client.loop_stop()
     mqtt_client.disconnect()
 
