@@ -141,8 +141,30 @@ async function loadHistoryData() {
   }
 }
 
-function downloadCSV() {
-  window.location.href = `/api/history/export?start_date=${encodeURIComponent(startDate.value)}&end_date=${encodeURIComponent(endDate.value)}`
+async function downloadCSV() {
+  errorMsg.value = ''
+  const url = `/api/history/export?start_date=${encodeURIComponent(startDate.value)}&end_date=${encodeURIComponent(endDate.value)}`
+  try {
+    const res = await fetch(url)
+    if (!res.ok) {
+      throw new Error('Gagal mengunduh file CSV')
+    }
+    const blob = await res.blob()
+    const disposition = res.headers.get('Content-Disposition') || ''
+    const match = disposition.match(/filename="?([^";]+)"?/i)
+    const filename = match ? match[1] : `power_meter_${startDate.value}_${endDate.value}.csv`
+
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch (err) {
+    errorMsg.value = err instanceof Error ? err.message : 'Gagal mengunduh file CSV'
+  }
 }
 
 function forecastSum(row: TelemetryRow) {
