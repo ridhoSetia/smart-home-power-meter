@@ -29,7 +29,7 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 
 1. **Lapisan Tepi (*Edge IoT & TinyML*)**: Mikrokontroler ESP32 membaca sensor tegangan analog ZMPT101B dan sensor arus non-invasif SCT-013-000, menghitung parameter *True-RMS* per 1 detik, mencatat log saldo ke kartu MicroSD, dan mengeksekusi inferensi model TinyML AR-MLP secara mandiri tiap 15 menit.
 2. **Lapisan Komunikasi & Backend**: Pengiriman data telemetri JSON via Wi-Fi ke broker MQTT **HiveMQ Cloud private (TLS, port 8883)** dengan skema *hybrid 24/7* (interval rutin **5 detik** atau **instan** saat perubahan daya `≥ 15 W`, perubahan relay, atau top-up/reset saldo). Peladen *backend* FastAPI berlangganan (*subscribe*) ke topik telemetri, mengirim perintah kontrol relay & saldo melalui MQTT, menyimpan riwayat konsumsi ke basis data SQLite, menjalankan sistem pendukung keputusan (DSS) berbasis aturan proteksi, notifikasi WhatsApp (WAHA), dan memanggil Groq API (`openai/gpt-oss-20b`).
-3. **Lapisan Antarmuka (*Frontend Dashboard*)**: Antarmuka web reaktif (*Tailwind CSS* & *ApexCharts.js*) menyajikan data seketika melalui WebSocket, visualisasi kurva beban aktif vs semu, grafik proyeksi multi-horizon dinamis, riwayat konsumsi 15-menitan, serta kartu rekomendasi LLM.
+3. **Lapisan Antarmuka (*Frontend Dashboard*)**: Antarmuka web **Vue 3 + TypeScript + Vite (PWA)** dengan *Tailwind CSS* dan *Apache ECharts* menyajikan data seketika melalui WebSocket, visualisasi kurva beban aktif vs semu, grafik proyeksi multi-horizon dinamis, riwayat konsumsi, pengaturan notifikasi WhatsApp, serta kartu rekomendasi LLM berbasis analitik historis.
 
 ---
 
@@ -37,12 +37,12 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 
 - **Metrologi True-RMS & Power Factor**: Mengukur tegangan ($V_{\text{RMS}}$), arus ($I_{\text{RMS}}$), daya aktif ($P$ Watt), daya semu ($S$ VA), dan faktor daya ($\cos\phi$) secara simultan dengan kalibrasi pergeseran fase sampling.
 - **Penyimpanan Mandiri MicroSD 100%**: Saldo token, konfigurasi buffer 96 slot, dan log audit telemetri tersimpan sepenuhnya pada media penyimpanan lepas (*MicroSD Card*) dengan fitur pemulihan otomatis (*auto-recovery*) saat terjadi gangguan kartu.
-- **Manajemen Saldo Token & Kontrol Relay via Web**: Keypad fisik telah dihapus dan digantikan oleh kartu **Manajemen Saldo Token** (`TOPUP:<nilai>` dengan preset cepat `+5/+10/+20/+50 kWh` dan `RESET_SALDO` dengan konfirmasi) serta **Kontrol Relay** langsung dari dasbor web melalui MQTT private TLS (`jairu/powermeter/control` & `jairu/powermeter/relay/control`).
+- **Manajemen Saldo Token & Kontrol Relay via Web**: Keypad fisik telah dihapus dan digantikan oleh modal **Manajemen Saldo Token** (`TOPUP:<nilai>`, `DEDUCT:<nilai>` dengan preset cepat `5/10/20/50 kWh`, serta `RESET_SALDO` dengan konfirmasi) dan **Kontrol Relay** langsung dari dasbor web melalui MQTT private TLS (`jairu/powermeter/control` & `jairu/powermeter/relay/control`).
 - **Optimasi 24/7, OTA & Remote Log**: Firmware mendukung CPU clock 160 MHz, *Wi-Fi modem sleep*, daya pancar 15 dBm, pengiriman MQTT *hybrid* (5 detik + *event-driven*), **ArduinoOTA** yang diperkuat (pause WDT & Wi-Fi sleep saat update), serta **Telnet remote serial log** di port `23`.
 - **On-Device TinyML Multi-Horizon**: Model jaringan saraf tiruan *Autoregressive Multilayer Perceptron* (AR-MLP $8 \to 24 \to 12 \to 4$) berukuran 8,1 KB mengeksekusi prediksi konsumsi energi 24 jam ke depan ($Q_1–Q_4$) tanpa ketergantungan internet.
-- **Sistem Pendukung Keputusan (DSS) & Proteksi MCB**: Aturan lokal mendeteksi beban berlebih (>85% kapasitas 1.300 VA), mitigasi risiko pemadaman fajar (pukul 21.00–05.59), dan peringatan saldo kritis (<2,0 kWh).
-- **Rekomendasi Cerdas LLM (Groq API)**: Menghasilkan instruksi pengalihan jadwal pemakaian beban besar (*load shifting*) dan rekomendasi anggaran pengisian token dalam bahasa sehari-hari berformat JSON.
-- **Dasbor Web Interaktif**: Dilengkapi grafik *area chart* beban real-time, grafik batang proyeksi horizon dengan rentang jam operasional riil bertingkat, serta penyaring riwayat dan ekspor CSV.
+- **Sistem Pendukung Keputusan (DSS) & Notifikasi WhatsApp (WAHA)**: Aturan lokal mendeteksi beban berlebih, mitigasi risiko pemadaman fajar (pukul 21.00–05.59), dan peringatan saldo kritis. Alert WhatsApp mencakup **Beban Kritis (`> 90%`, hysteresis reset `< 70%`)**, **Runway `< 12 Jam` & `< 6 Jam`**, **Risiko Padam Sebelum Fajar**, serta **Laporan Ringkasan Harian AI** (alert cut-off & konfirmasi top-up telah dihapus; kunci anti-spam runway tetap di-reset otomatis saat saldo bertambah `≥ 0,5 kWh`).
+- **Rekomendasi Cerdas LLM Berbasis Analitik SQLite**: Modul bersama `energy_analytics.py` mengolah perbandingan konsumsi 24 jam vs kemarin & rata-rata 7 hari, pola 4 blok jam (*Time-of-Use*), beban dasar (*standby*), kejadian hampir trip MCB (`> 90%`), faktor daya, dan perkiraan tanggal/jam saldo habis. Saran AI diperbarui otomatis pada pukul **`08:00`, `14:00`, dan `20:00`** (slot `02:00` dilewati untuk hemat token API), saat transisi darurat (`WARNING`/`DANGER`), atau manual melalui tombol di dasbor.
+- **Dasbor Web PWA Interaktif**: Dibangun dengan Vue 3 + Vite + ECharts (mendukung instalasi PWA), dilengkapi grafik *area chart* beban real-time, grafik batang proyeksi horizon dinamis, highlight **Temuan Utama** dari AI, penyaring riwayat, dan ekspor CSV.
 
 ---
 
@@ -79,19 +79,28 @@ Sistem beroperasi dalam skema terpadu tiga lapisan (*three-tier architecture*):
 │   ├── wdt_helper.h                                  # Watchdog Timer ESP32 (Core v3.x)
 │   └── telnet_log.h                                  # Remote serial log via TCP port 23
 │
-└── website/                                          # Server backend FastAPI & Web Dashboard (Docker)
-    ├── main.py                                       # Backend FastAPI, MQTT TLS, REST API, & WebSocket
-    ├── recommender_engine.py                         # DSS deterministik & LLM Groq client
-    ├── whatsapp_notifier.py                          # Gateway WAHA & engine alert WhatsApp
+└── website/                                          # Server backend FastAPI & Web Dashboard Vue 3 (Docker)
     ├── docker-compose.yml                            # Orkestrasi layanan Web, WAHA, & opsional Mosquitto
     ├── docker-compose.dev.yml                        # Override mode pengembangan (hot-reload)
-    ├── Dockerfile                                    # Image Docker layanan web FastAPI
+    ├── Dockerfile                                    # Multi-stage build (Node/Vite + Python/FastAPI)
     ├── README.md                                     # Panduan instalasi dan deployment web
     ├── .env.example                                  # Template variabel lingkungan backend
-    └── templates/
-        ├── index.html                                # Dasbor real-time, relay, & manajemen saldo
-        ├── history.html                              # Halaman riwayat audit data & ekspor CSV
-        └── notifications.html                        # Pengaturan notifikasi & QR WhatsApp
+    ├── backend/
+    │   ├── main.py                                   # FastAPI, MQTT TLS, REST API, SPA & WebSocket
+    │   ├── energy_analytics.py                       # Analitik historis SQLite (dipakai AI & WA Digest)
+    │   ├── recommender_engine.py                     # Penasihat LLM (jadwal 08:00, 14:00, 20:00)
+    │   ├── whatsapp_notifier.py                      # Gateway WAHA, alert (>90% MCB), & Daily Digest
+    │   └── requirements.txt                          # Dependensi Python backend
+    └── frontend/                                     # SPA Vue 3 + TypeScript + Vite + PWA + ECharts
+        └── src/
+            ├── views/
+            │   ├── DashboardView.vue                 # Dasbor real-time, relay, & Saran AI (Temuan Utama)
+            │   ├── HistoryView.vue                   # Riwayat audit data & ekspor CSV
+            │   └── NotificationsView.vue             # Pengaturan alert, QR WAHA, & install PWA
+            ├── components/
+            │   └── SaldoModal.vue                    # Modal Tambah, Kurangi, & Reset Saldo Token
+            └── stores/
+                └── meter.ts                          # State WebSocket & aksi API relay/saldo
 
 ```
 
@@ -242,11 +251,13 @@ Pengujian pada data uji independen menghasilkan metrik performa berikut:
 
 1. **Pemasangan Sensor**: Kaitkan sensor arus SCT-013-000 pada salah satu kabel fasa instalasi rumah tanpa memotong kabel (*non-invasive*), serta hubungkan soket sensor tegangan ZMPT101B ke stopkontak AC.
 2. **Penyalaan Alat**: Hubungkan adaptor 5V/2A ke terminal DC jack ESP32. Perangkat akan membaca saldo token dari kartu MicroSD dan menghubungkan diri ke jaringan Wi-Fi rumah.
-3. **Pengisian & Reset Saldo Token (via Website)**:
-   * Buka dasbor web (`/`), masuk ke kartu **Manajemen Saldo Token**.
-   * Masukkan nominal kWh (atau klik preset cepat `+5`, `+10`, `+20`, `+50 kWh`), lalu klik **Tambah Saldo** (`TOPUP:<nilai>` ke `jairu/powermeter/control`).
-   * Untuk mengosongkan saldo ke `0 kWh`, klik **Hapus / Reset Saldo** (`RESET_SALDO`) lalu konfirmasi. Relay akan otomatis dimatikan saat saldo mencapai `0`.
+3. **Pengelolaan Saldo Token (via Website)**:
+   * Buka dasbor web (`/`), lalu buka modal **Manajemen Saldo Token**.
+   * Masukkan nominal kWh (atau klik preset cepat `5`, `10`, `20`, `50 kWh`), lalu pilih:
+     * **Tambah Saldo** (`TOPUP:<nilai>` ke `jairu/powermeter/control`), atau
+     * **Kurangi Saldo** (`DEDUCT:<nilai>` ke `jairu/powermeter/control`; relay otomatis mati jika saldo mencapai `0`).
+   * Untuk mengosongkan saldo ke `0 kWh`, klik **Reset** (`RESET_SALDO`) lalu konfirmasi.
 4. **Kontrol Relay & Remote Log**:
-   * Gunakan kartu **Kontrol Relay** di dasbor untuk menyalakan/mematikan beban via MQTT (`jairu/powermeter/relay/control`).
+   * Gunakan kontrol **Relay** di dasbor untuk menyalakan/mematikan beban via MQTT (`jairu/powermeter/relay/control`).
    * Pantau log serial ESP32 tanpa kabel USB melalui Telnet: `nc <IP_ESP32> 23`.
-5. **Pemantauan & Rekomendasi**: Buka dasbor web di ponsel atau laptop untuk memantau profil daya aktif (W), daya semu (VA), proyeksi multi-horizon $Q_1–Q_4$, notifikasi WhatsApp, serta menjalankan saran pengalihan jadwal alat berdaya besar.
+5. **Pemantauan, Analitik AI & Notifikasi WA**: Pantau daya aktif (W), daya semu (VA), proyeksi multi-horizon $Q_1–Q_4$, **Saran AI** otomatis (`08:00`, `14:00`, `20:00` atau tombol manual), serta atur alert WhatsApp (`> 90%` beban kritis, runway `< 12/6 jam`, risiko fajar, dan ringkasan harian berbasis analitik historis) di halaman `/notifications`.
